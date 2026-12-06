@@ -1,0 +1,37 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: uga_mysql
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_DATABASE: uga_management
+      MYSQL_USER: uga
+      MYSQL_PASSWORD: uga_secret
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - uga_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: uga_phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 2000M
+      MAX_EXECUTION_TIME: 3600
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  uga_mysql_data:
