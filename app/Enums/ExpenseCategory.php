@@ -22,4 +22,12 @@ enum ExpenseCategory: string implements HasLabel
             self::Other => 'أخرى',
         };
     }
+
+    public static function manualOptions(): array
+    {
+        return collect(self::cases())
+            ->reject(fn (self $category) => $category === self::Salaries)
+            ->mapWithKeys(fn (self $category) => [$category->value => $category->getLabel()])
+            ->all();
+    }
 }
