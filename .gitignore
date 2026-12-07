@@ -1,5 +1,7 @@
 *.log
 .DS_Store
+/database/imports/source/
+/database/imports/cleaned/
 /phases.md
 .env
 .env.backup
