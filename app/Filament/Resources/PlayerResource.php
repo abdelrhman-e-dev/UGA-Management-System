@@ -34,11 +34,6 @@ class PlayerResource extends Resource
         return $form
             ->columns(2)
             ->schema([
-                Forms\Components\TextInput::make('code')
-                    ->label('كود اللاعب')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
                 Forms\Components\TextInput::make('full_name')
                     ->label('اسم اللاعب')
                     ->required()
@@ -49,6 +44,11 @@ class PlayerResource extends Resource
                     ->maxLength(20),
                 Forms\Components\TextInput::make('guardian_phone')
                     ->label('هاتف ولي الأمر')
+                    ->tel()
+                    ->required()
+                    ->maxLength(20),
+                Forms\Components\TextInput::make('guardian_phone_2')
+                    ->label('هاتف ولي الأمر 2')
                     ->tel()
                     ->maxLength(20),
                 Forms\Components\Select::make('training_group_id')
@@ -82,6 +82,10 @@ class PlayerResource extends Resource
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('guardian_phone')
                     ->label('هاتف ولي الأمر')
+                    ->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('guardian_phone_2')
+                    ->label('هاتف ولي الأمر 2')
                     ->searchable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('trainingGroup.name')
@@ -138,7 +142,7 @@ class PlayerResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['code', 'full_name', 'phone', 'guardian_phone'];
+        return ['code', 'full_name', 'phone', 'guardian_phone', 'guardian_phone_2'];
     }
 
     public static function getRelations(): array
