@@ -1,0 +1,24 @@
+@extends('director.layout')
+
+@section('title', 'دخول بوابة المدير')
+
+@section('body')
+    <div class="login-page">
+        <div class="card login-card">
+            <div class="brand">UGA</div>
+            <h1>بوابة المدير</h1>
+            <p class="muted">أدخل كلمة مرور بوابة المدير للمتابعة.</p>
+
+            @if ($errors->any())
+                <div class="alert">{{ $errors->first() }}</div>
+            @endif
+
+            <form method="POST" action="{{ route('director.login.attempt') }}">
+                @csrf
+                <label for="password">كلمة المرور</label>
+                <input id="password" name="password" type="password" required autofocus autocomplete="current-password">
+                <button type="submit">دخول</button>
+            </form>
+        </div>
+    </div>
+@endsection
