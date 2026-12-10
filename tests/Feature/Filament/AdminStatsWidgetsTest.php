@@ -158,6 +158,12 @@ class AdminStatsWidgetsTest extends TestCase
         $this->assertTrue($panel->hasDarkMode());
         $this->assertSame(ThemeMode::System, $panel->getDefaultThemeMode());
 
+        $brandLogo = (string) $panel->getBrandLogo();
+
+        $this->assertStringContainsString('images/logo.svg', $brandLogo);
+        $this->assertStringContainsString('UGA', $brandLogo);
+        $this->assertSame('2.25rem', $panel->getBrandLogoHeight());
+
         $widgets = $panel->getWidgets();
 
         $this->assertNotContains(AccountWidget::class, $widgets);
@@ -165,6 +171,8 @@ class AdminStatsWidgetsTest extends TestCase
 
         $this->get('/admin')
             ->assertOk()
+            ->assertSee('images/logo.svg', false)
+            ->assertSee('UGA')
             ->assertSee('اللاعبون النشطون')
             ->assertSee('إيرادات الشهر')
             ->assertSee('الإيرادات والمصروفات شهرياً')

@@ -29,6 +29,8 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('UGA')
+            ->brandLogo(fn () => view('components.brand'))
+            ->brandLogoHeight('2.25rem')
             ->colors([
                 'primary' => Color::hex('#6D28D9'),
                 'gray' => Color::Slate,
