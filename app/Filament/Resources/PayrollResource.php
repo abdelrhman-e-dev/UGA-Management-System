@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\PayrollStatus;
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\PayrollResource\Pages;
 use App\Filament\Resources\PayrollResource\RelationManagers;
 use App\Models\Payroll;
@@ -11,11 +12,14 @@ use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 class PayrollResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = Payroll::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-calculator';
@@ -33,22 +37,29 @@ class PayrollResource extends Resource
     public static function form(Form $form): Form
     {
         return $form
-            ->columns(2)
             ->schema([
-                Forms\Components\TextInput::make('year')
-                    ->label('السنة')
-                    ->numeric()
-                    ->required()
-                    ->default(now()->year)
-                    ->minValue(2000)
-                    ->maxValue(2100)
-                    ->disabledOn('edit'),
-                Forms\Components\Select::make('month')
-                    ->label('الشهر')
-                    ->options(Months::options())
-                    ->default(now()->month)
-                    ->required()
-                    ->disabledOn('edit'),
+                Forms\Components\Section::make('فترة الكشف')
+                    ->description('لا يمكن تغيير السنة أو الشهر بعد إنشاء كشف المرتبات.')
+                    ->icon('heroicon-o-calendar-days')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('year')
+                            ->label('السنة')
+                            ->numeric()
+                            ->required()
+                            ->default(now()->year)
+                            ->minValue(2000)
+                            ->maxValue(2100)
+                            ->prefixIcon('heroicon-o-calendar')
+                            ->disabledOn('edit'),
+                        Forms\Components\Select::make('month')
+                            ->label('الشهر')
+                            ->options(Months::options())
+                            ->default(now()->month)
+                            ->required()
+                            ->prefixIcon('heroicon-o-calendar-days')
+                            ->disabledOn('edit'),
+                    ]),
             ]);
     }
 
@@ -61,7 +72,7 @@ class PayrollResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('year')
                     ->label('السنة')
@@ -70,7 +81,8 @@ class PayrollResource extends Resource
                 Tables\Columns\TextColumn::make('month')
                     ->label('الشهر')
                     ->formatStateUsing(fn ($state) => Months::options()[(int) $state] ?? $state)
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('medium'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('الحالة')
                     ->badge()
@@ -85,7 +97,9 @@ class PayrollResource extends Resource
                     ->alignCenter(),
                 Tables\Columns\TextColumn::make('items_sum_net_salary')
                     ->label('إجمالي صافي الرواتب')
-                    ->money('EGP'),
+                    ->money('EGP')
+                    ->alignEnd()
+                    ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('approved_at')
                     ->label('تاريخ الاعتماد')
                     ->dateTime('d/m/Y H:i')
@@ -106,6 +120,10 @@ class PayrollResource extends Resource
                     ->label('الحالة')
                     ->options(PayrollStatus::class),
             ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد كشوف مرتبات')
+            ->emptyStateDescription('استخدم زر «توليد كشف المرتبات» لإنشاء أول كشف للشهر الحالي.')
+            ->emptyStateIcon('heroicon-o-calculator')
             ->actions([
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()

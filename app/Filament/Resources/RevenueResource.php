@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\RevenueType;
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\RevenueResource\Pages;
 use App\Models\Revenue;
 use Filament\Forms;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class RevenueResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = Revenue::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-arrow-trending-up';
@@ -34,34 +37,47 @@ class RevenueResource extends Resource
     public static function form(Form $form): Form
     {
         return $form
-            ->columns(2)
             ->schema([
-                Forms\Components\Select::make('type')
-                    ->label('النوع')
-                    ->options(RevenueType::class)
-                    ->default(RevenueType::Other)
-                    ->required()
-                    ->live()
-                    ->afterStateUpdated(fn (Set $set) => $set('player_id', null)),
-                Forms\Components\Select::make('player_id')
-                    ->label('اللاعب (اختياري)')
-                    ->relationship('player', 'full_name')
-                    ->searchable()
-                    ->preload()
-                    ->visible(fn (Get $get) => self::typeOf($get('type')) === RevenueType::Private),
-                Forms\Components\TextInput::make('amount')
-                    ->label('المبلغ')
-                    ->numeric()
-                    ->required()
-                    ->minValue(0.01)
-                    ->suffix('ج.م'),
-                Forms\Components\DatePicker::make('revenue_date')
-                    ->label('التاريخ')
-                    ->required()
-                    ->default(today()),
-                Forms\Components\Textarea::make('notes')
-                    ->label('ملاحظات')
-                    ->columnSpanFull(),
+                Forms\Components\Section::make('بيانات الإيراد')
+                    ->description('سجّل نوع الإيراد وقيمته والتاريخ المرتبط به.')
+                    ->icon('heroicon-o-arrow-trending-up')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('type')
+                            ->label('النوع')
+                            ->options(RevenueType::class)
+                            ->default(RevenueType::Other)
+                            ->required()
+                            ->live()
+                            ->prefixIcon('heroicon-o-tag')
+                            ->afterStateUpdated(fn (Set $set) => $set('player_id', null)),
+                        Forms\Components\Select::make('player_id')
+                            ->label('اللاعب (اختياري)')
+                            ->relationship('player', 'full_name')
+                            ->searchable()
+                            ->preload()
+                            ->prefixIcon('heroicon-o-user')
+                            ->visible(fn (Get $get) => self::typeOf($get('type')) === RevenueType::Private),
+                        Forms\Components\TextInput::make('amount')
+                            ->label('المبلغ')
+                            ->numeric()
+                            ->required()
+                            ->minValue(0.01)
+                            ->suffix('ج.م'),
+                        Forms\Components\DatePicker::make('revenue_date')
+                            ->label('التاريخ')
+                            ->required()
+                            ->default(today())
+                            ->prefixIcon('heroicon-o-calendar'),
+                    ]),
+                Forms\Components\Section::make('ملاحظات')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        Forms\Components\Textarea::make('notes')
+                            ->label('ملاحظات')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ]),
             ]);
     }
 
@@ -72,7 +88,7 @@ class RevenueResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('type')
                     ->label('النوع')
@@ -87,10 +103,12 @@ class RevenueResource extends Resource
                 Tables\Columns\TextColumn::make('player.full_name')
                     ->label('اللاعب')
                     ->searchable()
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('amount')
                     ->label('المبلغ')
                     ->money('EGP')
+                    ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('revenue_date')
@@ -100,6 +118,8 @@ class RevenueResource extends Resource
                 Tables\Columns\TextColumn::make('notes')
                     ->label('ملاحظات')
                     ->limit(50)
+                    ->wrap()
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('أُنشئ في')
@@ -126,6 +146,13 @@ class RevenueResource extends Resource
                             ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDate('revenue_date', '>=', $date))
                             ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDate('revenue_date', '<=', $date));
                     }),
+            ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد إيرادات')
+            ->emptyStateDescription('سجّل أول إيراد لمتابعة الإيرادات الشهرية.')
+            ->emptyStateIcon('heroicon-o-arrow-trending-up')
+            ->emptyStateActions([
+                Tables\Actions\CreateAction::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

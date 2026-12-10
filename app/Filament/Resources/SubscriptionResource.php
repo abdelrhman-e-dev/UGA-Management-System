@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\SubscriptionResource\Pages;
 use App\Filament\Resources\SubscriptionResource\RelationManagers;
 use App\Models\Player;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class SubscriptionResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = Subscription::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
@@ -36,57 +39,72 @@ class SubscriptionResource extends Resource
     public static function form(Form $form): Form
     {
         return $form
-            ->columns(2)
             ->schema([
-                Forms\Components\Select::make('player_id')
-                    ->label('اللاعب')
-                    ->relationship('player', 'full_name')
-                    ->searchable()
-                    ->preload()
-                    ->live()
-                    ->required()
-                    ->afterStateUpdated(function (Set $set, ?string $state) {
-                        $player = $state ? Player::with('trainingGroup')->find($state) : null;
+                Forms\Components\Section::make('بيانات الاشتراك')
+                    ->description('اختر اللاعب والمجموعة والشهر الخاص بالاشتراك.')
+                    ->icon('heroicon-o-banknotes')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('player_id')
+                            ->label('اللاعب')
+                            ->relationship('player', 'full_name')
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->required()
+                            ->prefixIcon('heroicon-o-user')
+                            ->afterStateUpdated(function (Set $set, ?string $state) {
+                                $player = $state ? Player::with('trainingGroup')->find($state) : null;
 
-                        $set('training_group_id', $player?->training_group_id);
-                        $set('required_amount', $player?->trainingGroup?->default_fee ?? 0);
-                    }),
-                Forms\Components\Select::make('training_group_id')
-                    ->label('المجموعة')
-                    ->relationship('trainingGroup', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->live()
-                    ->required()
-                    ->afterStateUpdated(fn (Set $set, ?string $state) => $set(
-                        'required_amount',
-                        $state ? (TrainingGroup::find($state)?->default_fee ?? 0) : 0,
-                    )),
-                Forms\Components\TextInput::make('year')
-                    ->label('السنة')
-                    ->numeric()
-                    ->required()
-                    ->default(now()->year)
-                    ->minValue(2000)
-                    ->maxValue(2100),
-                Forms\Components\Select::make('month')
-                    ->label('الشهر')
-                    ->options(Months::options())
-                    ->default(now()->month)
-                    ->required(),
-                Forms\Components\TextInput::make('required_amount')
-                    ->label('قيمة الاشتراك')
-                    ->numeric()
-                    ->required()
-                    ->default(0)
-                    ->minValue(0)
-                    ->suffix('ج.م'),
-                Forms\Components\TextInput::make('discount_amount')
-                    ->label('الخصم')
-                    ->numeric()
-                    ->default(0)
-                    ->minValue(0)
-                    ->suffix('ج.م'),
+                                $set('training_group_id', $player?->training_group_id);
+                                $set('required_amount', $player?->trainingGroup?->default_fee ?? 0);
+                            }),
+                        Forms\Components\Select::make('training_group_id')
+                            ->label('المجموعة')
+                            ->relationship('trainingGroup', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->required()
+                            ->prefixIcon('heroicon-o-user-group')
+                            ->afterStateUpdated(fn (Set $set, ?string $state) => $set(
+                                'required_amount',
+                                $state ? (TrainingGroup::find($state)?->default_fee ?? 0) : 0,
+                            )),
+                        Forms\Components\TextInput::make('year')
+                            ->label('السنة')
+                            ->numeric()
+                            ->required()
+                            ->default(now()->year)
+                            ->minValue(2000)
+                            ->maxValue(2100)
+                            ->prefixIcon('heroicon-o-calendar'),
+                        Forms\Components\Select::make('month')
+                            ->label('الشهر')
+                            ->options(Months::options())
+                            ->default(now()->month)
+                            ->required()
+                            ->prefixIcon('heroicon-o-calendar-days'),
+                    ]),
+                Forms\Components\Section::make('المبالغ')
+                    ->description('تُحسب المتأخرات تلقائياً من قيمة الاشتراك والمدفوعات والخصم.')
+                    ->icon('heroicon-o-calculator')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('required_amount')
+                            ->label('قيمة الاشتراك')
+                            ->numeric()
+                            ->required()
+                            ->default(0)
+                            ->minValue(0)
+                            ->suffix('ج.م'),
+                        Forms\Components\TextInput::make('discount_amount')
+                            ->label('الخصم')
+                            ->numeric()
+                            ->default(0)
+                            ->minValue(0)
+                            ->suffix('ج.م'),
+                    ]),
             ]);
     }
 
@@ -97,20 +115,24 @@ class SubscriptionResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('player.full_name')
                     ->label('اللاعب')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('medium'),
                 Tables\Columns\TextColumn::make('player.code')
                     ->label('الكود')
+                    ->badge()
+                    ->color('gray')
                     ->searchable()
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('trainingGroup.name')
                     ->label('المجموعة')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('—'),
                 Tables\Columns\TextColumn::make('year')
                     ->label('السنة')
                     ->numeric()
@@ -122,16 +144,19 @@ class SubscriptionResource extends Resource
                 Tables\Columns\TextColumn::make('required_amount')
                     ->label('قيمة الاشتراك')
                     ->money('EGP')
+                    ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('paid_amount')
                     ->label('المدفوع')
                     ->money('EGP')
+                    ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('discount_amount')
                     ->label('الخصم')
                     ->money('EGP')
+                    ->alignEnd()
                     ->toggleable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('arrears_amount')
@@ -139,11 +164,13 @@ class SubscriptionResource extends Resource
                     ->money('EGP')
                     ->badge()
                     ->color(fn ($state) => (float) $state > 0 ? 'danger' : ((float) $state < 0 ? 'warning' : 'success'))
+                    ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('payment_date')
                     ->label('تاريخ آخر سداد')
-                    ->date()
+                    ->date('d/m/Y')
+                    ->placeholder('—')
                     ->sortable()
                     ->toggleable(),
             ])
@@ -162,6 +189,13 @@ class SubscriptionResource extends Resource
                     ->label('عليه متأخرات')
                     ->query(fn (Builder $query) => $query->where('arrears_amount', '>', 0))
                     ->toggle(),
+            ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد اشتراكات')
+            ->emptyStateDescription('أضف اشتراكاً جديداً لمتابعة المدفوعات والمتأخرات.')
+            ->emptyStateIcon('heroicon-o-banknotes')
+            ->emptyStateActions([
+                Tables\Actions\CreateAction::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

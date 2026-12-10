@@ -49,20 +49,27 @@ class DailyEntry extends Page
     {
         return $form
             ->statePath('data')
-            ->columns(2)
             ->schema([
-                Forms\Components\Select::make('year')
-                    ->label('السنة')
-                    ->options(fn () => collect(range(now()->year - 5, now()->year + 1))
-                        ->mapWithKeys(fn (int $year) => [$year => (string) $year])
-                        ->all())
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->refreshDays()),
-                Forms\Components\Select::make('month')
-                    ->label('الشهر')
-                    ->options(Months::options())
-                    ->live()
-                    ->afterStateUpdated(fn () => $this->refreshDays()),
+                Forms\Components\Section::make('اختر الفترة')
+                    ->description('اختر السنة والشهر لعرض حركة السجل اليومي.')
+                    ->icon('heroicon-o-calendar-days')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('year')
+                            ->label('السنة')
+                            ->options(fn () => collect(range(now()->year - 5, now()->year + 1))
+                                ->mapWithKeys(fn (int $year) => [$year => (string) $year])
+                                ->all())
+                            ->prefixIcon('heroicon-o-calendar')
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshDays()),
+                        Forms\Components\Select::make('month')
+                            ->label('الشهر')
+                            ->options(Months::options())
+                            ->prefixIcon('heroicon-o-calendar-days')
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshDays()),
+                    ]),
             ]);
     }
 

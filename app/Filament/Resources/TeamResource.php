@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TeamResource\Pages;
 use App\Models\Team;
 use Filament\Forms;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class TeamResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = Team::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
@@ -33,16 +36,29 @@ class TeamResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\TextInput::make('name')
-                    ->label('اسم الفريق')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\Toggle::make('is_active')
-                    ->label('نشط')
-                    ->default(true),
-                Forms\Components\Textarea::make('description')
-                    ->label('الوصف')
-                    ->columnSpanFull(),
+                Forms\Components\Section::make('بيانات الفريق')
+                    ->description('اسم الفريق وحالته داخل الأكاديمية.')
+                    ->icon('heroicon-o-users')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\TextInput::make('name')
+                            ->label('اسم الفريق')
+                            ->required()
+                            ->maxLength(255)
+                            ->prefixIcon('heroicon-o-users'),
+                        Forms\Components\Toggle::make('is_active')
+                            ->label('نشط')
+                            ->default(true)
+                            ->inline(false),
+                    ]),
+                Forms\Components\Section::make('الوصف')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        Forms\Components\Textarea::make('description')
+                            ->label('الوصف')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ]),
             ]);
     }
 
@@ -54,23 +70,30 @@ class TeamResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('اسم الفريق')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('medium'),
                 Tables\Columns\TextColumn::make('description')
                     ->label('الوصف')
                     ->limit(50)
+                    ->wrap()
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('training_groups_count')
                     ->label('عدد المجموعات')
                     ->numeric()
+                    ->badge()
+                    ->color('gray')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('staff_count')
                     ->label('عدد المدربين')
                     ->numeric()
+                    ->badge()
+                    ->color('gray')
                     ->sortable(),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('نشط')
@@ -84,6 +107,13 @@ class TeamResource extends Resource
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label('نشط'),
+            ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد فرق')
+            ->emptyStateDescription('أضف أول فريق لبدء تنظيم المجموعات والمدربين.')
+            ->emptyStateIcon('heroicon-o-users')
+            ->emptyStateActions([
+                Tables\Actions\CreateAction::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

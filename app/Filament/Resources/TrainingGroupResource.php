@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TrainingGroupResource\Pages;
 use App\Models\TrainingGroup;
 use Filament\Forms;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class TrainingGroupResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = TrainingGroup::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
@@ -33,38 +36,55 @@ class TrainingGroupResource extends Resource
     {
         return $form
             ->schema([
-                Forms\Components\Select::make('team_id')
-                    ->label('الفريق')
-                    ->relationship('team', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->required(),
-                Forms\Components\Select::make('coach_id')
-                    ->label('المدرب المسؤول')
-                    ->relationship('coach', 'name')
-                    ->searchable()
-                    ->preload(),
-                Forms\Components\TextInput::make('name')
-                    ->label('اسم المجموعة')
-                    ->required()
-                    ->maxLength(255),
-                Forms\Components\TextInput::make('default_fee')
-                    ->label('قيمة الاشتراك الافتراضية')
-                    ->numeric()
-                    ->required()
-                    ->default(0)
-                    ->suffix('ج.م'),
-                Forms\Components\CheckboxList::make('days')
-                    ->label('أيام التدريب')
-                    ->options(self::dayOptions())
-                    ->columns(4)
-                    ->columnSpanFull(),
-                Forms\Components\TimePicker::make('start_time')
-                    ->label('وقت البداية')
-                    ->seconds(false),
-                Forms\Components\TimePicker::make('end_time')
-                    ->label('وقت النهاية')
-                    ->seconds(false),
+                Forms\Components\Section::make('بيانات المجموعة')
+                    ->description('الفريق والمدرب وقيمة الاشتراك الافتراضية.')
+                    ->icon('heroicon-o-user-group')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('team_id')
+                            ->label('الفريق')
+                            ->relationship('team', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->prefixIcon('heroicon-o-users'),
+                        Forms\Components\Select::make('coach_id')
+                            ->label('المدرب المسؤول')
+                            ->relationship('coach', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->prefixIcon('heroicon-o-user'),
+                        Forms\Components\TextInput::make('name')
+                            ->label('اسم المجموعة')
+                            ->required()
+                            ->maxLength(255)
+                            ->prefixIcon('heroicon-o-user-group'),
+                        Forms\Components\TextInput::make('default_fee')
+                            ->label('قيمة الاشتراك الافتراضية')
+                            ->numeric()
+                            ->required()
+                            ->default(0)
+                            ->suffix('ج.م'),
+                    ]),
+                Forms\Components\Section::make('المواعيد')
+                    ->description('أيام التدريب ووقت البداية والنهاية.')
+                    ->icon('heroicon-o-calendar-days')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\CheckboxList::make('days')
+                            ->label('أيام التدريب')
+                            ->options(self::dayOptions())
+                            ->columns(4)
+                            ->columnSpanFull(),
+                        Forms\Components\TimePicker::make('start_time')
+                            ->label('وقت البداية')
+                            ->seconds(false)
+                            ->prefixIcon('heroicon-o-clock'),
+                        Forms\Components\TimePicker::make('end_time')
+                            ->label('وقت النهاية')
+                            ->seconds(false)
+                            ->prefixIcon('heroicon-o-clock'),
+                    ]),
             ]);
     }
 
@@ -81,57 +101,79 @@ class TrainingGroupResource extends Resource
     {
         $dayOptions = self::dayOptions();
 
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('team.name')
                     ->label('الفريق')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('—'),
                 Tables\Columns\TextColumn::make('name')
                     ->label('المجموعة')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->weight('medium'),
                 Tables\Columns\TextColumn::make('coach.name')
                     ->label('المدرب')
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->placeholder('—'),
                 Tables\Columns\TextColumn::make('default_fee')
                     ->label('الاشتراك')
                     ->money('EGP')
+                    ->alignEnd()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('days')
                     ->label('الأيام')
-                    ->badge()
-                    ->color('gray')
-                    ->formatStateUsing(fn ($state) => is_string($state) ? ($dayOptions[$state] ?? $state) : $state)
+                    ->formatStateUsing(fn ($state) => collect(is_array($state) ? $state : [$state])
+                        ->filter()
+                        ->map(fn ($day) => $dayOptions[$day] ?? $day)
+                        ->all())
+                    ->bulleted()
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('start_time')
                     ->label('من')
-                    ->time(),
+                    ->time()
+                    ->placeholder('—'),
                 Tables\Columns\TextColumn::make('end_time')
                     ->label('إلى')
-                    ->time(),
+                    ->time()
+                    ->placeholder('—'),
                 Tables\Columns\TextColumn::make('players_count')
                     ->label('اللاعبون')
                     ->numeric()
+                    ->badge()
+                    ->color('gray')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('subscriptions_sum_required_amount')
                     ->label('الإيراد المتوقع')
                     ->money('EGP')
+                    ->alignEnd()
                     ->placeholder('0'),
                 Tables\Columns\TextColumn::make('subscriptions_sum_paid_amount')
                     ->label('المحصل')
                     ->money('EGP')
+                    ->alignEnd()
                     ->placeholder('0'),
                 Tables\Columns\TextColumn::make('subscriptions_sum_arrears_amount')
                     ->label('المؤخرات')
                     ->money('EGP')
+                    ->alignEnd()
                     ->placeholder('0'),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('team_id')
                     ->label('الفريق')
-                    ->relationship('team', 'name'),
+                    ->relationship('team', 'name')
+                    ->searchable()
+                    ->preload(),
+            ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد مجموعات')
+            ->emptyStateDescription('أضف أول مجموعة تدريبية لتوزيع اللاعبين والمواعيد.')
+            ->emptyStateIcon('heroicon-o-calendar-days')
+            ->emptyStateActions([
+                Tables\Actions\CreateAction::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),

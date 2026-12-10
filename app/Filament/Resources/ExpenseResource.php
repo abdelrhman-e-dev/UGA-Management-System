@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\ExpenseCategory;
+use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\ExpenseResource\Pages;
 use App\Models\Expense;
 use Filament\Forms;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ExpenseResource extends Resource
 {
+    use ConfiguresAdminTable;
+
     protected static ?string $model = Expense::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-arrow-trending-down';
@@ -34,34 +37,47 @@ class ExpenseResource extends Resource
     public static function form(Form $form): Form
     {
         return $form
-            ->columns(2)
             ->schema([
-                Forms\Components\Select::make('category')
-                    ->label('النوع')
-                    ->options(ExpenseCategory::manualOptions())
-                    ->default(ExpenseCategory::AcademyOps)
-                    ->required()
-                    ->live()
-                    ->afterStateUpdated(fn (Set $set) => $set('staff_id', null)),
-                Forms\Components\TextInput::make('amount')
-                    ->label('المبلغ')
-                    ->numeric()
-                    ->required()
-                    ->minValue(0.01)
-                    ->suffix('ج.م'),
-                Forms\Components\DatePicker::make('expense_date')
-                    ->label('التاريخ')
-                    ->required()
-                    ->default(today()),
-                Forms\Components\Select::make('staff_id')
-                    ->label('الموظف (اختياري)')
-                    ->relationship('staff', 'name')
-                    ->searchable()
-                    ->preload()
-                    ->visible(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances),
-                Forms\Components\Textarea::make('description')
-                    ->label('الوصف')
-                    ->columnSpanFull(),
+                Forms\Components\Section::make('بيانات المصروف')
+                    ->description('حدّد نوع المصروف وقيمته والتاريخ المرتبط به.')
+                    ->icon('heroicon-o-arrow-trending-down')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('category')
+                            ->label('النوع')
+                            ->options(ExpenseCategory::manualOptions())
+                            ->default(ExpenseCategory::AcademyOps)
+                            ->required()
+                            ->live()
+                            ->prefixIcon('heroicon-o-tag')
+                            ->afterStateUpdated(fn (Set $set) => $set('staff_id', null)),
+                        Forms\Components\TextInput::make('amount')
+                            ->label('المبلغ')
+                            ->numeric()
+                            ->required()
+                            ->minValue(0.01)
+                            ->suffix('ج.م'),
+                        Forms\Components\DatePicker::make('expense_date')
+                            ->label('التاريخ')
+                            ->required()
+                            ->default(today())
+                            ->prefixIcon('heroicon-o-calendar'),
+                        Forms\Components\Select::make('staff_id')
+                            ->label('الموظف (اختياري)')
+                            ->relationship('staff', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->prefixIcon('heroicon-o-user')
+                            ->visible(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances),
+                    ]),
+                Forms\Components\Section::make('الوصف')
+                    ->icon('heroicon-o-document-text')
+                    ->schema([
+                        Forms\Components\Textarea::make('description')
+                            ->label('الوصف')
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ]),
             ]);
     }
 
@@ -72,7 +88,7 @@ class ExpenseResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return static::configureAdminTable($table)
             ->columns([
                 Tables\Columns\TextColumn::make('category')
                     ->label('النوع')
@@ -89,6 +105,7 @@ class ExpenseResource extends Resource
                 Tables\Columns\TextColumn::make('amount')
                     ->label('المبلغ')
                     ->money('EGP')
+                    ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('expense_date')
@@ -98,10 +115,13 @@ class ExpenseResource extends Resource
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('الموظف')
                     ->searchable()
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('description')
                     ->label('الوصف')
                     ->limit(50)
+                    ->wrap()
+                    ->placeholder('—')
                     ->toggleable(),
                 Tables\Columns\TextColumn::make('payroll_id')
                     ->label('من كشف المرتبات')
@@ -132,6 +152,13 @@ class ExpenseResource extends Resource
                             ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDate('expense_date', '>=', $date))
                             ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDate('expense_date', '<=', $date));
                     }),
+            ])
+            ->filtersFormColumns(2)
+            ->emptyStateHeading('لا توجد مصروفات')
+            ->emptyStateDescription('سجّل أول مصروف لمتابعة مصروفات الأكاديمية.')
+            ->emptyStateIcon('heroicon-o-arrow-trending-down')
+            ->emptyStateActions([
+                Tables\Actions\CreateAction::make(),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
