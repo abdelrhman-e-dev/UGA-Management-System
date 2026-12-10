@@ -39,6 +39,8 @@ class DirectorReportTest extends TestCase
             ->assertSee('المتأخرات ونسبة التحصيل')
             ->assertSee('ملخص الرواتب')
             ->assertSee('الجدول السنوي 2026')
+            ->assertSee('images/logo.svg', false)
+            ->assertSee('UGA')
             ->assertSee('data-theme-option="system"', false);
     }
 

@@ -30,6 +30,8 @@ class DirectorPortalTest extends TestCase
         $this->get('/director-report/login')
             ->assertOk()
             ->assertSee('بوابة المدير')
+            ->assertSee('images/logo.svg', false)
+            ->assertSee('UGA')
             ->assertSee('data-theme-option="light"', false)
             ->assertSee('localStorage.getItem(\'theme\')', false);
     }
