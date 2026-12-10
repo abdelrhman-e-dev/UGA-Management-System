@@ -1,0 +1,167 @@
+<?php
+
+namespace Tests\Feature\Filament;
+
+use App\Enums\ExpenseCategory;
+use App\Enums\PayrollStatus;
+use App\Enums\PlayerStatus;
+use App\Enums\RevenueType;
+use App\Enums\UserRole;
+use App\Filament\Widgets\AcademyStatsOverview;
+use App\Filament\Widgets\ExpenseStructureChart;
+use App\Filament\Widgets\FinanceStatsOverview;
+use App\Filament\Widgets\IncomeExpenseChart;
+use App\Filament\Widgets\PlayerStatusChart;
+use App\Models\Expense;
+use App\Models\Payroll;
+use App\Models\Player;
+use App\Models\Revenue;
+use App\Models\Staff;
+use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
+use App\Models\Team;
+use App\Models\TrainingGroup;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Widgets\AccountWidget;
+use Filament\Widgets\FilamentInfoWidget;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AdminStatsWidgetsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    }
+
+    public function test_admin_stats_widgets_show_current_month_totals(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 1000,
+        ]);
+
+        $player = Player::create([
+            'full_name' => 'لاعب اختبار',
+            'guardian_phone' => '01100000000',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        Player::create([
+            'full_name' => 'لاعب موقوف',
+            'guardian_phone' => '01100000001',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Suspended,
+        ]);
+
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => now()->year,
+            'month' => now()->month,
+            'required_amount' => 1000,
+            'paid_amount' => 600,
+            'discount_amount' => 100,
+            'arrears_amount' => 300,
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => now()->toDateString(),
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Cafeteria,
+            'amount' => 250,
+            'revenue_date' => now()->toDateString(),
+        ]);
+
+        $staff = Staff::create([
+            'name' => 'أحمد المدرب',
+            'base_salary' => 500,
+            'is_active' => true,
+        ]);
+
+        $payroll = Payroll::create([
+            'year' => now()->year,
+            'month' => now()->month,
+            'status' => PayrollStatus::Draft,
+        ]);
+
+        $payroll->items()->create([
+            'staff_id' => $staff->id,
+            'base_salary' => 500,
+            'month_days' => now()->daysInMonth,
+            'attended_days' => now()->daysInMonth,
+            'net_salary' => 500,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Salaries,
+            'amount' => 500,
+            'expense_date' => now()->toDateString(),
+            'payroll_id' => $payroll->id,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::AcademyOps,
+            'amount' => 150,
+            'expense_date' => now()->toDateString(),
+        ]);
+
+        Livewire::test(AcademyStatsOverview::class)
+            ->assertSee('اللاعبون النشطون')
+            ->assertSee('1,000.00 ج.م')
+            ->assertSee('600.00 ج.م')
+            ->assertSee('300.00 ج.م')
+            ->assertSee('الموظفون النشطون');
+
+        Livewire::test(FinanceStatsOverview::class)
+            ->assertSee('850.00 ج.م')
+            ->assertSee('650.00 ج.م')
+            ->assertSee('200.00 ج.م')
+            ->assertSee('500.00 ج.م')
+            ->assertSee('مسودة');
+
+        Livewire::test(IncomeExpenseChart::class)
+            ->assertSee('الإيرادات والمصروفات شهرياً')
+            ->assertSee('الإيرادات')
+            ->assertSee('المصروفات');
+
+        Livewire::test(ExpenseStructureChart::class)
+            ->assertSee('هيكل المصروفات')
+            ->assertSee(ExpenseCategory::Salaries->getLabel())
+            ->assertSee(ExpenseCategory::AcademyOps->getLabel());
+
+        Livewire::test(PlayerStatusChart::class)
+            ->assertSee('توزيع حالات اللاعبين')
+            ->assertSee(PlayerStatus::Active->getLabel())
+            ->assertSee(PlayerStatus::Suspended->getLabel());
+
+        $widgets = Filament::getPanel('admin')->getWidgets();
+
+        $this->assertNotContains(AccountWidget::class, $widgets);
+        $this->assertNotContains(FilamentInfoWidget::class, $widgets);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertSee('اللاعبون النشطون')
+            ->assertSee('إيرادات الشهر')
+            ->assertSee('الإيرادات والمصروفات شهرياً')
+            ->assertSee('هيكل المصروفات')
+            ->assertSee('توزيع حالات اللاعبين');
+    }
+}

@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature\Filament;
+
+use App\Enums\ExpenseCategory;
+use App\Enums\RevenueType;
+use App\Enums\UserRole;
+use App\Filament\Pages\DailyEntry;
+use App\Models\Expense;
+use App\Models\Revenue;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class DailyEntryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
+    }
+
+    public function test_daily_entry_page_renders(): void
+    {
+        $this->get('/admin/daily-entry')
+            ->assertOk()
+            ->assertSee('السجل اليومي')
+            ->assertSee('إجمالي الدخل')
+            ->assertSee('إجمالي المصروفات')
+            ->assertSee('صافي الشهر')
+            ->assertSee('إضافة إيراد')
+            ->assertSee('إضافة مصروف')
+            ->assertSee('صافي اليوم');
+    }
+
+    public function test_it_records_income_from_the_header_action(): void
+    {
+        Livewire::test(DailyEntry::class)
+            ->callAction('addIncome', data: [
+                'type' => RevenueType::Cafeteria->value,
+                'amount' => 150,
+                'revenue_date' => '2026-12-05',
+            ])
+            ->assertHasNoActionErrors();
+
+        $revenue = Revenue::query()->sole();
+
+        $this->assertSame(RevenueType::Cafeteria, $revenue->type);
+        $this->assertSame('150.00', $revenue->amount);
+        $this->assertSame('2026-12-05', $revenue->revenue_date->toDateString());
+    }
+
+    public function test_it_records_expense_from_the_header_action(): void
+    {
+        Livewire::test(DailyEntry::class)
+            ->callAction('addExpense', data: [
+                'category' => ExpenseCategory::AcademyOps->value,
+                'amount' => 75,
+                'expense_date' => '2026-12-05',
+            ])
+            ->assertHasNoActionErrors();
+
+        $expense = Expense::query()->sole();
+
+        $this->assertSame(ExpenseCategory::AcademyOps, $expense->category);
+        $this->assertSame('75.00', $expense->amount);
+        $this->assertSame('2026-12-05', $expense->expense_date->toDateString());
+    }
+}
