@@ -160,7 +160,7 @@ class AdminStatsWidgetsTest extends TestCase
 
         $brandLogo = (string) $panel->getBrandLogo();
 
-        $this->assertStringContainsString('images/logo.svg', $brandLogo);
+        $this->assertStringContainsString('images/LOGO.png', $brandLogo);
         $this->assertStringContainsString('UGA', $brandLogo);
         $this->assertSame('2.25rem', $panel->getBrandLogoHeight());
 
@@ -171,7 +171,7 @@ class AdminStatsWidgetsTest extends TestCase
 
         $this->get('/admin')
             ->assertOk()
-            ->assertSee('images/logo.svg', false)
+            ->assertSee('images/LOGO.png', false)
             ->assertSee('UGA')
             ->assertSee('اللاعبون النشطون')
             ->assertSee('إيرادات الشهر')
