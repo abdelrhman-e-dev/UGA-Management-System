@@ -1,0 +1,61 @@
+<x-filament-panels::page>
+    <x-filament::section>
+        {{ $this->form }}
+    </x-filament::section>
+
+    @php($days = $this->getDays())
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <x-filament::section>
+            <div class="text-sm text-gray-500 dark:text-gray-400">إجمالي الدخل</div>
+            <div class="mt-1 text-2xl font-bold text-green-600">
+                {{ number_format($days->sum('income'), 2) }} ج.م
+            </div>
+        </x-filament::section>
+
+        <x-filament::section>
+            <div class="text-sm text-gray-500 dark:text-gray-400">إجمالي المصروفات</div>
+            <div class="mt-1 text-2xl font-bold text-red-600">
+                {{ number_format($days->sum('expenses'), 2) }} ج.م
+            </div>
+        </x-filament::section>
+
+        <x-filament::section>
+            <div class="text-sm text-gray-500 dark:text-gray-400">صافي الشهر</div>
+            <div class="mt-1 text-2xl font-bold {{ $days->sum('net') < 0 ? 'text-red-600' : 'text-green-600' }}">
+                {{ number_format($days->sum('net'), 2) }} ج.م
+            </div>
+        </x-filament::section>
+    </div>
+
+    <x-filament::section>
+        <div class="overflow-x-auto">
+            <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
+                <thead class="bg-gray-50 dark:bg-white/5">
+                    <tr>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اليوم</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">التاريخ</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">الدخل</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">المصروفات</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">صافي اليوم</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 dark:divide-white/10">
+                    @foreach ($days as $day)
+                        <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
+                            <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">{{ $day['day'] }}</td>
+                            <td class="px-4 py-2 text-gray-600 dark:text-gray-300">
+                                {{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}
+                            </td>
+                            <td class="px-4 py-2 text-green-600">{{ number_format($day['income'], 2) }} ج.م</td>
+                            <td class="px-4 py-2 text-red-600">{{ number_format($day['expenses'], 2) }} ج.م</td>
+                            <td class="px-4 py-2 font-semibold {{ $day['net'] < 0 ? 'text-red-600' : ($day['net'] > 0 ? 'text-green-600' : 'text-gray-500') }}">
+                                {{ number_format($day['net'], 2) }} ج.م
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </x-filament::section>
+</x-filament-panels::page>
