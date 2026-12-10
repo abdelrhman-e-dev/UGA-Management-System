@@ -125,10 +125,7 @@ class TrainingGroupResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('days')
                     ->label('الأيام')
-                    ->formatStateUsing(fn ($state) => collect(is_array($state) ? $state : [$state])
-                        ->filter()
-                        ->map(fn ($day) => $dayOptions[$day] ?? $day)
-                        ->all())
+                    ->formatStateUsing(fn ($state) => $dayOptions[$state] ?? $state)
                     ->bulleted()
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('start_time')
