@@ -10,10 +10,14 @@
                 <h1>لوحة المدير</h1>
                 <p class="muted" style="margin: 6px 0 0;">عرض مالي وإداري للأكاديمية.</p>
             </div>
-            <form method="POST" action="{{ route('director.logout') }}">
-                @csrf
-                <button type="submit" class="secondary">تسجيل الخروج</button>
-            </form>
+            <div class="topbar-actions">
+                @include('director.partials.theme-switcher')
+
+                <form method="POST" action="{{ route('director.logout') }}">
+                    @csrf
+                    <button type="submit" class="secondary">تسجيل الخروج</button>
+                </form>
+            </div>
         </header>
 
         <form method="GET" action="{{ route('director.report') }}" class="card filters">

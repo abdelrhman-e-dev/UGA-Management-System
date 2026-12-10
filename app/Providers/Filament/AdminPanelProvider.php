@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -29,8 +30,16 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->brandName('UGA')
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::hex('#6D28D9'),
+                'gray' => Color::Slate,
+                'success' => Color::Green,
+                'danger' => Color::Red,
+                'warning' => Color::Amber,
             ])
+            ->font('Cairo')
+            ->viteTheme('resources/css/filament/admin/theme.css')
+            ->darkMode(true)
+            ->defaultThemeMode(ThemeMode::System)
             ->sidebarCollapsibleOnDesktop()
             ->navigationGroups([
                 NavigationGroup::make('الأكاديمية')

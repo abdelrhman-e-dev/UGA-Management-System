@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\RevenueResource\Pages;
 
 use App\Filament\Resources\RevenueResource;
-use Filament\Actions;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateRevenue extends CreateRecord

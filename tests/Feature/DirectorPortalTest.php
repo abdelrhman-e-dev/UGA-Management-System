@@ -29,7 +29,9 @@ class DirectorPortalTest extends TestCase
     {
         $this->get('/director-report/login')
             ->assertOk()
-            ->assertSee('بوابة المدير');
+            ->assertSee('بوابة المدير')
+            ->assertSee('data-theme-option="light"', false)
+            ->assertSee('localStorage.getItem(\'theme\')', false);
     }
 
     public function test_admin_authentication_does_not_grant_director_access(): void

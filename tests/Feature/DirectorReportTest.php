@@ -38,7 +38,8 @@ class DirectorReportTest extends TestCase
             ->assertSee('هيكل المصروفات ونسبة الرواتب')
             ->assertSee('المتأخرات ونسبة التحصيل')
             ->assertSee('ملخص الرواتب')
-            ->assertSee('الجدول السنوي 2026');
+            ->assertSee('الجدول السنوي 2026')
+            ->assertSee('data-theme-option="system"', false);
     }
 
     public function test_hidden_widgets_are_not_rendered(): void

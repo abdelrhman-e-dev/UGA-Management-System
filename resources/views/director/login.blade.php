@@ -4,6 +4,10 @@
 
 @section('body')
     <div class="login-page">
+        <div class="login-theme">
+            @include('director.partials.theme-switcher')
+        </div>
+
         <div class="card login-card">
             <div class="brand">UGA</div>
             <h1>بوابة المدير</h1>

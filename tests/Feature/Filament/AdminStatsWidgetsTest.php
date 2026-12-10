@@ -22,6 +22,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\Team;
 use App\Models\TrainingGroup;
 use App\Models\User;
+use Filament\Enums\ThemeMode;
 use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
@@ -151,7 +152,13 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee(PlayerStatus::Active->getLabel())
             ->assertSee(PlayerStatus::Suspended->getLabel());
 
-        $widgets = Filament::getPanel('admin')->getWidgets();
+        $panel = Filament::getPanel('admin');
+
+        $this->assertSame('Cairo', $panel->getFontFamily());
+        $this->assertTrue($panel->hasDarkMode());
+        $this->assertSame(ThemeMode::System, $panel->getDefaultThemeMode());
+
+        $widgets = $panel->getWidgets();
 
         $this->assertNotContains(AccountWidget::class, $widgets);
         $this->assertNotContains(FilamentInfoWidget::class, $widgets);
