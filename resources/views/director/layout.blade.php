@@ -119,17 +119,41 @@
             width: min(420px, 100%);
         }
 
-        .brand {
+        .uga-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .uga-brand-plate {
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            flex: none;
             width: 44px;
             height: 44px;
             border-radius: 12px;
-            background: var(--primary);
-            color: var(--on-primary);
+        }
+
+        .uga-brand-plate img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .uga-brand-name {
+            font-size: 18px;
             font-weight: 700;
             letter-spacing: 0.04em;
+            line-height: 1;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        html.dark .uga-brand-plate {
+            background-color: #ffffff;
+            padding: 4px;
         }
 
         h1 { margin: 16px 0 8px; font-size: 24px; }

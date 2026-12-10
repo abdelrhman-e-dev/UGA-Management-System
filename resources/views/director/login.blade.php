@@ -9,7 +9,7 @@
         </div>
 
         <div class="card login-card">
-            <div class="brand">UGA</div>
+            <x-brand />
             <h1>بوابة المدير</h1>
             <p class="muted">أدخل كلمة مرور بوابة المدير للمتابعة.</p>
 

@@ -6,7 +6,7 @@
     <div class="page">
         <header class="topbar">
             <div>
-                <div class="brand">UGA</div>
+                <x-brand />
                 <h1>لوحة المدير</h1>
                 <p class="muted" style="margin: 6px 0 0;">عرض مالي وإداري للأكاديمية.</p>
             </div>
