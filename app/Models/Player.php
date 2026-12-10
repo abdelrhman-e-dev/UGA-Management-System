@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'full_name', 'phone', 'guardian_phone', 'training_group_id', 'status'])]
+#[Fillable(['code', 'full_name', 'phone', 'guardian_phone', 'guardian_phone_2', 'training_group_id', 'status'])]
 class Player extends Model
 {
     use HasFactory;
@@ -19,6 +19,24 @@ class Player extends Model
         return [
             'status' => PlayerStatus::class,
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Player $player): void {
+            if (filled($player->code)) {
+                return;
+            }
+
+            $next = ((int) static::max('id')) + 1;
+
+            do {
+                $code = 'P-'.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+                $next++;
+            } while (static::query()->where('code', $code)->exists());
+
+            $player->code = $code;
+        });
     }
 
     public function trainingGroup(): BelongsTo
