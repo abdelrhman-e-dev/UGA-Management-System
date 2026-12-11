@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SubscriptionResource\Pages;
 
 use App\Filament\Resources\SubscriptionResource;
 use App\Services\SubscriptionService;
+use App\Support\DeletionGuard;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 
@@ -14,7 +15,11 @@ class EditSubscription extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            DeletionGuard::configureDeleteAction(Actions\DeleteAction::make())
+                ->modalHeading('حذف الاشتراك')
+                ->modalDescription('هل أنت متأكد من حذف هذا الاشتراك؟ سيتم حذف المدفوعات المرتبطة به أيضاً ولا يمكن التراجع.')
+                ->modalSubmitActionLabel('نعم، احذف')
+                ->successNotificationTitle('تم حذف الاشتراك'),
         ];
     }
 
