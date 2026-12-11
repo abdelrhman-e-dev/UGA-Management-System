@@ -1,6 +1,8 @@
+
 kind: wasmer.io/App.v0
 owner: abdelrhman-e-dev
 name: uga-management-system
+package: .
 
 jobs:
   - name: migrate-database
@@ -8,7 +10,6 @@ jobs:
     timeout: 10m
     action:
       execute:
-        package: .
         command: php
         cli_args:
           - artisan
