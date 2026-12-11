@@ -2,12 +2,17 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\CoachRole;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\StaffResource\Pages;
 use App\Models\JobGrade;
 use App\Models\Staff;
+use App\Models\Team;
+use App\Models\TrainingGroup;
+use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -40,7 +45,7 @@ class StaffResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Section::make('بيانات الموظف')
-                    ->description('البيانات الوظيفية وارتباط الموظف بالفريق.')
+                    ->description('البيانات الوظيفية وبيانات الاتصال. تحدد الدرجة الوظيفية ما إذا كان الموظف مدربًا أو مساعدًا.')
                     ->icon('heroicon-o-user-group')
                     ->columns(2)
                     ->schema([
@@ -49,6 +54,18 @@ class StaffResource extends Resource
                             ->required()
                             ->maxLength(255)
                             ->prefixIcon('heroicon-o-user'),
+                        Forms\Components\TextInput::make('phone')
+                            ->label('رقم الهاتف')
+                            ->tel()
+                            ->required()
+                            ->maxLength(30)
+                            ->prefixIcon('heroicon-o-phone'),
+                        Forms\Components\TextInput::make('phone_2')
+                            ->label('رقم الهاتف الثاني')
+                            ->tel()
+                            ->maxLength(30)
+                            ->prefixIcon('heroicon-o-device-phone-mobile')
+                            ->helperText('اختياري'),
                         Forms\Components\Select::make('job_grade_id')
                             ->label('الدرجة الوظيفية')
                             ->relationship('jobGrade', 'title')
@@ -62,17 +79,44 @@ class StaffResource extends Resource
                                     'base_salary',
                                     $state ? (JobGrade::find($state)?->default_base_salary ?? 0) : 0,
                                 );
+
+                                if (self::roleForGrade($state) === null) {
+                                    $set('team_ids', []);
+                                    $set('group_ids', []);
+                                }
                             }),
                         Forms\Components\Select::make('team_id')
                             ->label('الفريق')
                             ->relationship('team', 'name')
                             ->searchable()
                             ->preload()
-                            ->prefixIcon('heroicon-o-users'),
+                            ->prefixIcon('heroicon-o-users')
+                            ->visible(fn (Get $get): bool => self::roleForGrade($get('job_grade_id')) === null)
+                            ->helperText('الفريق الأساسي للموظف غير المدرب.'),
                         Forms\Components\Toggle::make('is_active')
                             ->label('نشط')
                             ->default(true)
                             ->inline(false),
+                        Forms\Components\Select::make('team_ids')
+                            ->label('فرق التدريب')
+                            ->multiple()
+                            ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all())
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->visible(fn (Get $get): bool => self::roleForGrade($get('job_grade_id')) !== null)
+                            ->afterStateUpdated(fn (Set $set) => $set('group_ids', []))
+                            ->helperText('اختر فريقًا واحدًا على الأقل. يمكن للمدرب أو المساعد العمل مع أكثر من فريق.')
+                            ->columnSpanFull(),
+                        Forms\Components\Select::make('group_ids')
+                            ->label('المجموعات التي يدربها')
+                            ->multiple()
+                            ->options(fn (Get $get): array => self::groupOptions($get('team_ids')))
+                            ->searchable()
+                            ->preload()
+                            ->visible(fn (Get $get): bool => self::roleForGrade($get('job_grade_id')) !== null)
+                            ->helperText('تظهر مجموعات الفرق المختارة فقط.')
+                            ->columnSpanFull(),
                     ]),
                 Forms\Components\Section::make('الراتب')
                     ->description('يمكن تعديل الراتب الأساسي بعد اختيار الدرجة الوظيفية.')
@@ -91,7 +135,9 @@ class StaffResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['jobGrade', 'team']);
+        return parent::getEloquentQuery()
+            ->with(['jobGrade', 'team'])
+            ->withCount(['teams', 'coachedGroups']);
     }
 
     public static function table(Table $table): Table
@@ -103,16 +149,43 @@ class StaffResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
+                Tables\Columns\TextColumn::make('phone')
+                    ->label('رقم الهاتف')
+                    ->searchable()
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('phone_2')
+                    ->label('رقم الهاتف الثاني')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->placeholder('—'),
+                Tables\Columns\TextColumn::make('jobGrade.coach_role')
+                    ->label('الدور')
+                    ->badge()
+                    ->formatStateUsing(fn (?CoachRole $state): string => $state?->getLabel() ?? 'موظف')
+                    ->color(fn (?CoachRole $state): string => match ($state) {
+                        CoachRole::Trainer => 'success',
+                        CoachRole::Assistant => 'warning',
+                        null => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('jobGrade.title')
                     ->label('الدرجة الوظيفية')
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('team.name')
-                    ->label('الفريق')
+                    ->label('الفريق الأساسي')
                     ->searchable()
                     ->placeholder('—')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('teams_count')
+                    ->label('فرق التدريب')
+                    ->numeric()
+                    ->badge()
+                    ->color('info'),
+                Tables\Columns\TextColumn::make('coached_groups_count')
+                    ->label('المجموعات')
+                    ->numeric()
+                    ->badge()
+                    ->color('gray'),
                 Tables\Columns\TextColumn::make('base_salary')
                     ->label('الراتب الأساسي')
                     ->money('EGP')
@@ -135,8 +208,24 @@ class StaffResource extends Resource
                     ->label('الدرجة الوظيفية')
                     ->relationship('jobGrade', 'title')
                     ->searchable(),
+                Tables\Filters\SelectFilter::make('coach_role')
+                    ->label('الدور')
+                    ->options(['employee' => 'موظف'] + CoachRole::options())
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'employee' => $query->where(function (Builder $query): void {
+                                $query->whereDoesntHave('jobGrade')
+                                    ->orWhereHas('jobGrade', fn (Builder $query): Builder => $query->whereNull('coach_role'));
+                            }),
+                            null, '' => $query,
+                            default => $query->whereHas(
+                                'jobGrade',
+                                fn (Builder $query): Builder => $query->where('coach_role', $data['value']),
+                            ),
+                        };
+                    }),
                 Tables\Filters\SelectFilter::make('team_id')
-                    ->label('الفريق')
+                    ->label('الفريق الأساسي')
                     ->relationship('team', 'name')
                     ->searchable(),
                 Tables\Filters\TernaryFilter::make('is_active')
@@ -153,11 +242,19 @@ class StaffResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
+                    ->modalHeading('حذف الموظف')
+                    ->modalDescription('هل أنت متأكد من حذف هذا الموظف؟ لا يمكن التراجع عن هذا الإجراء.')
+                    ->modalSubmitActionLabel('نعم، احذف')
+                    ->successNotificationTitle('تم حذف الموظف'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make())
+                        ->modalHeading('حذف الموظفين المحددين')
+                        ->modalDescription('هل أنت متأكد من حذف الموظفين المحددين؟ لا يمكن التراجع عن هذا الإجراء.')
+                        ->modalSubmitActionLabel('نعم، احذف')
+                        ->successNotificationTitle('تم حذف الموظفين المحددين'),
                 ]),
             ])
             ->defaultSort('name');
@@ -170,5 +267,40 @@ class StaffResource extends Resource
             'create' => Pages\CreateStaff::route('/create'),
             'edit' => Pages\EditStaff::route('/{record}/edit'),
         ];
+    }
+
+    private static function roleForGrade(mixed $gradeId): ?CoachRole
+    {
+        if (blank($gradeId)) {
+            return null;
+        }
+
+        return JobGrade::query()->find($gradeId)?->coach_role;
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private static function groupOptions(mixed $teamIds): array
+    {
+        $ids = collect(is_array($teamIds) ? $teamIds : [])
+            ->filter(fn ($id): bool => $id !== null && $id !== '')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return TrainingGroup::query()
+            ->whereIn('team_id', $ids)
+            ->with('team')
+            ->orderBy('name')
+            ->get()
+            ->groupBy(fn (TrainingGroup $group): string => $group->team?->name ?? 'بدون فريق')
+            ->map(fn ($groups): array => $groups->pluck('name', 'id')->all())
+            ->all();
     }
 }

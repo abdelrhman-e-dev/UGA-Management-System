@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\CoachRole;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'job_grade_id', 'team_id', 'base_salary', 'is_active'])]
+#[Fillable(['name', 'phone', 'phone_2', 'job_grade_id', 'team_id', 'base_salary', 'is_active'])]
 class Staff extends Model
 {
     use HasFactory;
@@ -23,6 +26,26 @@ class Staff extends Model
         ];
     }
 
+    public function coachRole(): ?CoachRole
+    {
+        return $this->jobGrade?->coach_role;
+    }
+
+    public function isCoach(): bool
+    {
+        return $this->coachRole() !== null;
+    }
+
+    public function scopeCoaches(Builder $query): Builder
+    {
+        return $query->whereHas('jobGrade', fn (Builder $query): Builder => $query->whereNotNull('coach_role'));
+    }
+
+    public function scopeWithCoachRole(Builder $query, CoachRole $role): Builder
+    {
+        return $query->whereHas('jobGrade', fn (Builder $query): Builder => $query->where('coach_role', $role->value));
+    }
+
     public function jobGrade(): BelongsTo
     {
         return $this->belongsTo(JobGrade::class);
@@ -33,9 +56,14 @@ class Staff extends Model
         return $this->belongsTo(Team::class);
     }
 
-    public function trainingGroups(): HasMany
+    public function teams(): BelongsToMany
     {
-        return $this->hasMany(TrainingGroup::class, 'coach_id');
+        return $this->belongsToMany(Team::class, 'staff_team')->withTimestamps();
+    }
+
+    public function coachedGroups(): BelongsToMany
+    {
+        return $this->belongsToMany(TrainingGroup::class, 'staff_training_group')->withTimestamps();
     }
 
     public function payrollItems(): HasMany

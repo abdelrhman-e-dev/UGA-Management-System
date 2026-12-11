@@ -4,10 +4,13 @@ namespace App\Filament\Resources;
 
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TrainingGroupResource\Pages;
+use App\Models\Staff;
 use App\Models\TrainingGroup;
 use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -38,7 +41,7 @@ class TrainingGroupResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Section::make('بيانات المجموعة')
-                    ->description('الفريق والمدرب وقيمة الاشتراك الافتراضية.')
+                    ->description('الفريق والمدربون وقيمة الاشتراك الافتراضية.')
                     ->icon('heroicon-o-user-group')
                     ->columns(2)
                     ->schema([
@@ -48,18 +51,23 @@ class TrainingGroupResource extends Resource
                             ->searchable()
                             ->preload()
                             ->required()
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('coach_ids', []))
                             ->prefixIcon('heroicon-o-users'),
-                        Forms\Components\Select::make('coach_id')
-                            ->label('المدرب المسؤول')
-                            ->relationship('coach', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->prefixIcon('heroicon-o-user'),
                         Forms\Components\TextInput::make('name')
                             ->label('اسم المجموعة')
                             ->required()
                             ->maxLength(255)
                             ->prefixIcon('heroicon-o-user-group'),
+                        Forms\Components\Select::make('coach_ids')
+                            ->label('المدربون والمساعدون')
+                            ->multiple()
+                            ->options(fn (Get $get): array => self::coachOptions($get('team_id')))
+                            ->searchable()
+                            ->preload()
+                            ->prefixIcon('heroicon-o-user')
+                            ->helperText('تظهر فقط أسماء المدربين والمساعدين المعينين على فريق المجموعة.')
+                            ->columnSpanFull(),
                         Forms\Components\TextInput::make('default_fee')
                             ->label('قيمة الاشتراك الافتراضية')
                             ->numeric()
@@ -92,7 +100,8 @@ class TrainingGroupResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->withCount('players')
+            ->with('coaches')
+            ->withCount(['players', 'coaches'])
             ->withSum('subscriptions', 'required_amount')
             ->withSum('subscriptions', 'paid_amount')
             ->withSum('subscriptions', 'arrears_amount');
@@ -114,10 +123,10 @@ class TrainingGroupResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
-                Tables\Columns\TextColumn::make('coach.name')
-                    ->label('المدرب')
-                    ->searchable()
-                    ->sortable()
+                Tables\Columns\TextColumn::make('coaches.name')
+                    ->label('المدربون والمساعدون')
+                    ->badge()
+                    ->separator('، ')
                     ->placeholder('—'),
                 Tables\Columns\TextColumn::make('default_fee')
                     ->label('الاشتراك')
@@ -143,6 +152,12 @@ class TrainingGroupResource extends Resource
                     ->badge()
                     ->color('gray')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('coaches_count')
+                    ->label('عدد المدربين')
+                    ->numeric()
+                    ->badge()
+                    ->color('gray')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\TextColumn::make('subscriptions_sum_required_amount')
                     ->label('الإيراد المتوقع')
                     ->money('EGP')
@@ -165,6 +180,10 @@ class TrainingGroupResource extends Resource
                     ->relationship('team', 'name')
                     ->searchable()
                     ->preload(),
+                Tables\Filters\SelectFilter::make('coaches')
+                    ->label('المدرب')
+                    ->relationship('coaches', 'name')
+                    ->searchable(),
             ])
             ->filtersFormColumns(2)
             ->emptyStateHeading('لا توجد مجموعات')
@@ -204,6 +223,27 @@ class TrainingGroupResource extends Resource
             'thu' => 'الخميس',
             'fri' => 'الجمعة',
         ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function coachOptions(mixed $teamId): array
+    {
+        if (blank($teamId)) {
+            return [];
+        }
+
+        return Staff::query()
+            ->coaches()
+            ->with('jobGrade')
+            ->whereHas('teams', fn (Builder $query) => $query->where('teams.id', (int) $teamId))
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (Staff $staff): array => [
+                $staff->id => $staff->name.' ('.$staff->coachRole()?->getLabel().')',
+            ])
+            ->all();
     }
 
     public static function getRelations(): array

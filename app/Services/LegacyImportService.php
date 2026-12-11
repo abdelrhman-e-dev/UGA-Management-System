@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\CoachRole;
 use App\Enums\ExpenseCategory;
 use App\Enums\PayrollStatus;
 use App\Enums\RevenueType;
@@ -79,6 +80,7 @@ class LegacyImportService
         $report['warnings'][] = 'Inventory staff advances were imported as advances expenses; review them before approving payroll to avoid double counting.';
         $report['warnings'][] = 'Owner drawings were not imported; they are reported separately for Phase 5.3 reconciliation.';
         $report['warnings'][] = 'Payrolls are imported as drafts. Approve them in the admin panel when the opening balances are confirmed.';
+        $report['warnings'][] = 'Staff phone numbers, coach roles, team assignments, and group assignments were not present in the legacy source; complete them in the admin panel.';
 
         return $report;
     }
@@ -115,9 +117,16 @@ class LegacyImportService
 
             $grade = JobGrade::query()->firstOrNew(['title' => $title]);
             $created = ! $grade->exists;
-            $grade->fill([
+
+            $attributes = [
                 'default_base_salary' => $this->number($row['default_base_salary'] ?? null),
-            ])->save();
+            ];
+
+            if ($created) {
+                $attributes['coach_role'] = CoachRole::fromJobGradeTitle($title);
+            }
+
+            $grade->fill($attributes)->save();
 
             $report['counts']['job_grades'][$created ? 'created' : 'updated']++;
         }

@@ -22,7 +22,8 @@ class ImportLegacyDataTest extends LegacyImportTestCase
             ->assertExitCode(0);
 
         $this->assertDatabaseCount('teams', 0);
-        $this->assertDatabaseCount('job_grades', 0);
+        $this->assertDatabaseCount('job_grades', 1);
+        $this->assertDatabaseHas('job_grades', ['title' => 'مدير كافيتريا']);
         $this->assertDatabaseCount('staff', 0);
         $this->assertDatabaseCount('training_groups', 0);
         $this->assertDatabaseCount('payrolls', 0);
@@ -41,7 +42,11 @@ class ImportLegacyDataTest extends LegacyImportTestCase
         ])->assertExitCode(0);
 
         $this->assertDatabaseCount('teams', 2);
-        $this->assertDatabaseCount('job_grades', 1);
+        $this->assertDatabaseCount('job_grades', 2);
+        $this->assertDatabaseHas('job_grades', [
+            'title' => 'مدرب',
+            'coach_role' => 'trainer',
+        ]);
         $this->assertDatabaseCount('staff', 2);
         $this->assertDatabaseCount('training_groups', 1);
         $this->assertDatabaseCount('payrolls', 1);
@@ -120,7 +125,7 @@ class ImportLegacyDataTest extends LegacyImportTestCase
         ])->assertExitCode(0);
 
         $this->assertDatabaseCount('teams', 2);
-        $this->assertDatabaseCount('job_grades', 1);
+        $this->assertDatabaseCount('job_grades', 2);
         $this->assertDatabaseCount('staff', 2);
         $this->assertDatabaseCount('training_groups', 1);
         $this->assertDatabaseCount('payrolls', 1);

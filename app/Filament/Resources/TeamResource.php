@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\CoachRole;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TeamResource\Pages;
+use App\Models\Staff;
 use App\Models\Team;
 use App\Support\DeletionGuard;
 use Filament\Forms;
@@ -38,7 +40,7 @@ class TeamResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Section::make('بيانات الفريق')
-                    ->description('اسم الفريق وحالته داخل الأكاديمية.')
+                    ->description('اسم الفريق وحالته والمدربون والمساعدون المسؤولون عنه.')
                     ->icon('heroicon-o-users')
                     ->columns(2)
                     ->schema([
@@ -51,6 +53,31 @@ class TeamResource extends Resource
                             ->label('نشط')
                             ->default(true)
                             ->inline(false),
+                        Forms\Components\Select::make('trainer_ids')
+                            ->label('المدربون')
+                            ->multiple()
+                            ->options(fn (): array => Staff::query()
+                                ->withCoachRole(CoachRole::Trainer)
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->required()
+                            ->columnSpanFull()
+                            ->helperText('يجب اختيار مدرب واحد على الأقل للفريق.'),
+                        Forms\Components\Select::make('assistant_ids')
+                            ->label('المساعدون')
+                            ->multiple()
+                            ->options(fn (): array => Staff::query()
+                                ->withCoachRole(CoachRole::Assistant)
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->searchable()
+                            ->preload()
+                            ->columnSpanFull()
+                            ->helperText('اختياري. يمكن للمساعد العمل مع أكثر من فريق.'),
                     ]),
                 Forms\Components\Section::make('الوصف')
                     ->icon('heroicon-o-document-text')
@@ -66,7 +93,8 @@ class TeamResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->withCount(['trainingGroups', 'staff']);
+            ->with(['trainers', 'assistants'])
+            ->withCount(['trainingGroups', 'staff', 'trainers', 'assistants']);
     }
 
     public static function table(Table $table): Table
@@ -84,18 +112,44 @@ class TeamResource extends Resource
                     ->wrap()
                     ->placeholder('—')
                     ->toggleable(),
+                Tables\Columns\TextColumn::make('trainers.name')
+                    ->label('المدربون')
+                    ->badge()
+                    ->separator('، ')
+                    ->placeholder('غير معيّن')
+                    ->color(fn (): string => 'success'),
+                Tables\Columns\TextColumn::make('assistants.name')
+                    ->label('المساعدون')
+                    ->badge()
+                    ->separator('، ')
+                    ->placeholder('—')
+                    ->color(fn (): string => 'warning')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('training_groups_count')
                     ->label('عدد المجموعات')
                     ->numeric()
                     ->badge()
                     ->color('gray')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('staff_count')
+                Tables\Columns\TextColumn::make('trainers_count')
                     ->label('عدد المدربين')
                     ->numeric()
                     ->badge()
-                    ->color('gray')
+                    ->color('success')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('assistants_count')
+                    ->label('عدد المساعدين')
+                    ->numeric()
+                    ->badge()
+                    ->color('warning')
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('staff_count')
+                    ->label('الموظفون بالفريق الأساسي')
+                    ->numeric()
+                    ->badge()
+                    ->color('gray')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 Tables\Columns\IconColumn::make('is_active')
                     ->label('نشط')
                     ->boolean(),
@@ -108,6 +162,14 @@ class TeamResource extends Resource
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label('نشط'),
+                Tables\Filters\SelectFilter::make('trainers')
+                    ->label('المدرب')
+                    ->relationship('trainers', 'name')
+                    ->searchable(),
+                Tables\Filters\SelectFilter::make('assistants')
+                    ->label('المساعد')
+                    ->relationship('assistants', 'name')
+                    ->searchable(),
             ])
             ->filtersFormColumns(2)
             ->emptyStateHeading('لا توجد فرق')

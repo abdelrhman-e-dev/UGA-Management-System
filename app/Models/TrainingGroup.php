@@ -6,9 +6,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['team_id', 'coach_id', 'name', 'default_fee', 'days', 'start_time', 'end_time'])]
+#[Fillable(['team_id', 'name', 'default_fee', 'days', 'start_time', 'end_time'])]
 class TrainingGroup extends Model
 {
     use HasFactory;
@@ -26,9 +27,9 @@ class TrainingGroup extends Model
         return $this->belongsTo(Team::class);
     }
 
-    public function coach(): BelongsTo
+    public function coaches(): BelongsToMany
     {
-        return $this->belongsTo(Staff::class, 'coach_id');
+        return $this->belongsToMany(Staff::class, 'staff_training_group')->withTimestamps();
     }
 
     public function players(): HasMany

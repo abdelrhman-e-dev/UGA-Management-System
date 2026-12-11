@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\CoachRole;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\JobGradeResource\Pages;
 use App\Models\JobGrade;
+use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -47,6 +49,19 @@ class JobGradeResource extends Resource
                             ->required()
                             ->maxLength(255)
                             ->prefixIcon('heroicon-o-briefcase'),
+                        Forms\Components\Select::make('coach_role')
+                            ->label('الدور')
+                            ->options(['' => 'موظف'] + CoachRole::options())
+                            ->default('')
+                            ->native(false)
+                            ->formatStateUsing(fn ($state): string => $state instanceof CoachRole ? $state->value : (string) ($state ?? ''))
+                            ->dehydrateStateUsing(fn ($state): ?string => match (true) {
+                                $state instanceof CoachRole => $state->value,
+                                filled($state) => (string) $state,
+                                default => null,
+                            })
+                            ->prefixIcon('heroicon-o-academic-cap')
+                            ->helperText('يحدد ما إذا كان موظفو هذه الدرجة مدربين أو مساعدين.'),
                         Forms\Components\TextInput::make('default_base_salary')
                             ->label('الراتب الأساسي الافتراضي')
                             ->numeric()
@@ -71,6 +86,15 @@ class JobGradeResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->weight('medium'),
+                Tables\Columns\TextColumn::make('coach_role')
+                    ->label('الدور')
+                    ->badge()
+                    ->formatStateUsing(fn (?CoachRole $state): string => $state?->getLabel() ?? 'موظف')
+                    ->color(fn (?CoachRole $state): string => match ($state) {
+                        CoachRole::Trainer => 'success',
+                        CoachRole::Assistant => 'warning',
+                        null => 'gray',
+                    }),
                 Tables\Columns\TextColumn::make('default_base_salary')
                     ->label('الراتب الأساسي الافتراضي')
                     ->money('EGP')
@@ -97,11 +121,11 @@ class JobGradeResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make()),
                 ]),
             ])
             ->defaultSort('title');
