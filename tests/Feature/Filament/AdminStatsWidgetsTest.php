@@ -12,6 +12,7 @@ use App\Filament\Widgets\ExpenseStructureChart;
 use App\Filament\Widgets\FinanceStatsOverview;
 use App\Filament\Widgets\IncomeExpenseChart;
 use App\Filament\Widgets\PlayerStatusChart;
+use App\Filament\Widgets\TeamGroupsSummary;
 use App\Models\Expense;
 use App\Models\Payroll;
 use App\Models\Player;
@@ -152,6 +153,11 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee(PlayerStatus::Active->getLabel())
             ->assertSee(PlayerStatus::Suspended->getLabel());
 
+        Livewire::test(TeamGroupsSummary::class)
+            ->assertSee('ملخص مجموعات الفرق')
+            ->assertSee($team->name)
+            ->assertSee($group->name);
+
         $panel = Filament::getPanel('admin');
 
         $this->assertSame('Cairo', $panel->getFontFamily());
@@ -177,6 +183,7 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee('إيرادات الشهر')
             ->assertSee('الإيرادات والمصروفات شهرياً')
             ->assertSee('هيكل المصروفات')
-            ->assertSee('توزيع حالات اللاعبين');
+            ->assertSee('توزيع حالات اللاعبين')
+            ->assertSee('ملخص مجموعات الفرق');
     }
 }
