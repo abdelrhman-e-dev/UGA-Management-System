@@ -22,67 +22,16 @@
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=cairo:400,500,600,700" rel="stylesheet">
+    @vite('resources/css/uga-tokens.css')
 
     <style>
-        :root {
-            color-scheme: light;
-
-            --bg: #f7f7fb;
-            --card: #ffffff;
-            --card-soft: #f1f0f7;
-            --text: #17152a;
-            --muted: #5b5870;
-            --line: #e4e2ef;
-            --primary: #6d28d9;
-            --primary-dark: #5b21b6;
-            --primary-soft: #f1ebff;
-            --on-primary: #ffffff;
-            --accent: #b45309;
-            --success: #15803d;
-            --danger: #b91c1c;
-            --warning: #b45309;
-            --danger-soft: #fef2f2;
-            --danger-line: #fecaca;
-            --focus: rgba(109, 40, 217, 0.32);
-            --overlay: rgba(23, 21, 42, 0.48);
-            --shadow: 0 10px 30px rgba(23, 21, 42, 0.06);
-            --income: var(--success);
-            --expense: var(--danger);
-        }
-
-        html.dark {
-            color-scheme: dark;
-
-            --bg: #0f0e17;
-            --card: #191826;
-            --card-soft: #201e32;
-            --text: #f1f0f7;
-            --muted: #a8a5bc;
-            --line: #2e2c42;
-            --primary: #a78bfa;
-            --primary-dark: #c4b5fd;
-            --primary-soft: rgba(167, 139, 250, 0.14);
-            --on-primary: #17152a;
-            --accent: #fbbf24;
-            --success: #4ade80;
-            --danger: #f87171;
-            --warning: #fbbf24;
-            --danger-soft: rgba(248, 113, 113, 0.12);
-            --danger-line: rgba(248, 113, 113, 0.4);
-            --focus: rgba(167, 139, 250, 0.38);
-            --overlay: rgba(0, 0, 0, 0.62);
-            --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            --income: var(--success);
-            --expense: var(--danger);
-        }
-
         * { box-sizing: border-box; }
 
         body {
             margin: 0;
             min-height: 100vh;
-            background: var(--bg);
-            color: var(--text);
+            background: var(--uga-background);
+            color: var(--uga-text);
             font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
             line-height: 1.7;
         }
@@ -108,11 +57,11 @@
         }
 
         .card {
-            background: var(--card);
-            border: 1px solid var(--line);
+            background: var(--uga-surface);
+            border: 1px solid var(--uga-border);
             border-radius: 12px;
             padding: 24px;
-            box-shadow: var(--shadow);
+            box-shadow: var(--uga-shadow-raised);
         }
 
         .login-card {
@@ -147,12 +96,12 @@
             font-weight: 700;
             letter-spacing: 0.04em;
             line-height: 1;
-            color: var(--text);
+            color: var(--uga-text);
             white-space: nowrap;
         }
 
         html.dark .uga-brand-plate {
-            background-color: #ffffff;
+            background-color: var(--uga-logo-plate);
             padding: 4px;
         }
 
@@ -160,7 +109,7 @@
         h2 { margin: 0 0 8px; font-size: 18px; }
 
         .muted {
-            color: var(--muted);
+            color: var(--uga-muted);
             line-height: 1.7;
         }
 
@@ -168,31 +117,31 @@
             margin: 16px 0;
             padding: 12px 14px;
             border-radius: 10px;
-            background: var(--danger-soft);
-            border: 1px solid var(--danger-line);
-            color: var(--danger);
+            background: var(--uga-danger-soft);
+            border: 1px solid var(--uga-danger-border);
+            color: var(--uga-danger);
         }
 
         label {
             display: block;
             margin: 16px 0 8px;
-            color: var(--text);
+            color: var(--uga-text);
             font-weight: 600;
         }
 
         input[type="password"] {
             width: 100%;
             padding: 12px 14px;
-            border: 1px solid var(--line);
+            border: 1px solid var(--uga-border);
             border-radius: 8px;
             font: inherit;
-            color: var(--text);
-            background: var(--card);
+            color: var(--uga-text);
+            background: var(--uga-surface);
         }
 
         input[type="password"]:focus {
-            outline: 2px solid var(--focus);
-            border-color: var(--primary);
+            outline: 2px solid var(--uga-focus);
+            border-color: var(--uga-primary);
         }
 
         button {
@@ -202,19 +151,32 @@
             font: inherit;
             font-weight: 700;
             cursor: pointer;
-            background: var(--primary);
-            color: var(--on-primary);
+            background: var(--uga-primary);
+            color: var(--uga-on-primary);
         }
 
-        button:hover { background: var(--primary-dark); }
+        button:hover { background: var(--uga-primary-hover); }
 
         button.secondary {
-            background: var(--card);
-            color: var(--text);
-            border: 1px solid var(--line);
+            background: var(--uga-surface);
+            color: var(--uga-text);
+            border: 1px solid var(--uga-border);
         }
 
-        button.secondary:hover { background: var(--card-soft); }
+        button.secondary:hover { background: var(--uga-surface-muted); }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        a:focus-visible {
+            outline: 2px solid var(--uga-focus);
+            outline-offset: 2px;
+        }
 
         .login-card button[type="submit"] {
             width: 100%;
@@ -226,9 +188,9 @@
             align-items: center;
             gap: 4px;
             padding: 4px;
-            border: 1px solid var(--line);
+            border: 1px solid var(--uga-border);
             border-radius: 10px;
-            background: var(--card);
+            background: var(--uga-surface);
         }
 
         .theme-btn {
@@ -241,17 +203,17 @@
             border: 0;
             border-radius: 8px;
             background: transparent;
-            color: var(--muted);
+            color: var(--uga-muted);
         }
 
         .theme-btn:hover {
-            background: var(--primary-soft);
-            color: var(--primary);
+            background: var(--uga-primary-soft);
+            color: var(--uga-primary);
         }
 
         .theme-btn.is-active {
-            background: var(--primary-soft);
-            color: var(--primary);
+            background: var(--uga-primary-soft);
+            color: var(--uga-primary);
         }
 
         .theme-btn svg {
@@ -295,14 +257,14 @@
 
         .stat {
             padding: 14px;
-            border: 1px solid var(--line);
+            border: 1px solid var(--uga-border);
             border-radius: 12px;
-            background: var(--card-soft);
+            background: var(--uga-surface-muted);
         }
 
         .stat-label {
             display: block;
-            color: var(--muted);
+            color: var(--uga-muted);
             font-size: 13px;
             margin-bottom: 6px;
         }
@@ -317,13 +279,13 @@
         .stat-note {
             display: block;
             margin-top: 6px;
-            color: var(--muted);
+            color: var(--uga-muted);
             font-size: 12px;
             line-height: 1.6;
         }
 
-        .success { color: var(--success); }
-        .danger { color: var(--danger); }
+        .success { color: var(--uga-success); }
+        .danger { color: var(--uga-danger); }
 
         .table-wrap { overflow-x: auto; }
 
@@ -336,7 +298,7 @@
 
         th, td {
             padding: 10px 12px;
-            border-bottom: 1px solid var(--line);
+            border-bottom: 1px solid var(--uga-border);
             text-align: right;
             white-space: nowrap;
         }
@@ -345,21 +307,21 @@
             position: sticky;
             top: 0;
             z-index: 1;
-            background: var(--card-soft);
-            color: var(--muted);
+            background: var(--uga-surface-muted);
+            color: var(--uga-muted);
             font-size: 12px;
             font-weight: 700;
         }
 
         tfoot th {
-            background: var(--card-soft);
+            background: var(--uga-surface-muted);
             font-weight: 700;
         }
 
         .progress {
             height: 8px;
             border-radius: 999px;
-            background: var(--card-soft);
+            background: var(--uga-surface-muted);
             overflow: hidden;
             margin: 6px 0;
         }
@@ -370,7 +332,7 @@
             display: block;
             height: 100%;
             border-radius: inherit;
-            background: var(--primary);
+            background: var(--uga-primary);
         }
 
         .source-list { display: grid; gap: 14px; }
@@ -389,7 +351,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            color: var(--muted);
+            color: var(--uga-muted);
             font-size: 13px;
             margin: 8px 0 14px;
         }
@@ -401,8 +363,8 @@
             display: inline-block;
         }
 
-        .dot.income { background: var(--income); }
-        .dot.expense { background: var(--expense); }
+        .dot.income { background: var(--uga-income); }
+        .dot.expense { background: var(--uga-expense); }
 
         .chart-scroll { overflow-x: auto; padding-bottom: 4px; }
 
@@ -437,12 +399,12 @@
             border-radius: 4px 4px 0 0;
         }
 
-        .bar.income { background: var(--income); }
-        .bar.expense { background: var(--expense); }
+        .bar.income { background: var(--uga-income); }
+        .bar.expense { background: var(--uga-expense); }
 
         .chart-label {
             font-size: 10px;
-            color: var(--muted);
+            color: var(--uga-muted);
             white-space: nowrap;
         }
 
@@ -460,23 +422,23 @@
         .filters select {
             width: 100%;
             padding: 10px 12px;
-            border: 1px solid var(--line);
+            border: 1px solid var(--uga-border);
             border-radius: 8px;
             font: inherit;
-            color: var(--text);
-            background: var(--card);
+            color: var(--uga-text);
+            background: var(--uga-surface);
         }
 
         .filters select:focus {
-            outline: 2px solid var(--focus);
-            border-color: var(--primary);
+            outline: 2px solid var(--uga-focus);
+            border-color: var(--uga-primary);
         }
 
         .filters-action { display: flex; align-items: center; gap: 10px; }
         .filters-action button { white-space: nowrap; }
 
         .reset-link {
-            color: var(--primary);
+            color: var(--uga-primary);
             font-size: 13px;
             text-decoration: none;
             white-space: nowrap;
@@ -496,21 +458,21 @@
             align-items: center;
             padding: 10px 16px;
             border-radius: 8px;
-            background: var(--primary);
-            color: var(--on-primary);
+            background: var(--uga-primary);
+            color: var(--uga-on-primary);
             text-decoration: none;
             font-weight: 700;
         }
 
-        .export-link:hover { background: var(--primary-dark); }
+        .export-link:hover { background: var(--uga-primary-hover); }
 
         .export-link.secondary {
-            background: var(--card);
-            color: var(--text);
-            border: 1px solid var(--line);
+            background: var(--uga-surface);
+            color: var(--uga-text);
+            border: 1px solid var(--uga-border);
         }
 
-        .export-link.secondary:hover { background: var(--card-soft); }
+        .export-link.secondary:hover { background: var(--uga-surface-muted); }
 
         .visually-hidden {
             position: absolute;
@@ -539,26 +501,27 @@
             html,
             html.dark {
                 color-scheme: light;
-                --bg: #ffffff;
-                --card: #ffffff;
-                --card-soft: #f3f4f6;
-                --text: #111827;
-                --muted: #4b5563;
-                --line: #d1d5db;
-                --primary: #111827;
-                --primary-dark: #111827;
-                --primary-soft: #ffffff;
-                --on-primary: #ffffff;
-                --success: #047857;
-                --danger: #b91c1c;
-                --focus: transparent;
-                --overlay: transparent;
-                --shadow: none;
-                --income: #047857;
-                --expense: #b91c1c;
+                --uga-background: #fdfcfe;
+                --uga-surface: #fdfcfe;
+                --uga-surface-muted: #f1f0f7;
+                --uga-text: #17152a;
+                --uga-muted: #5b5870;
+                --uga-border: #e4e2ef;
+                --uga-primary: #17152a;
+                --uga-primary-hover: #17152a;
+                --uga-primary-soft: #f1f0f7;
+                --uga-on-primary: #fdfcfe;
+                --uga-success: #15803d;
+                --uga-danger: #b91c1c;
+                --uga-focus: transparent;
+                --uga-overlay: transparent;
+                --uga-shadow: none;
+                --uga-shadow-raised: none;
+                --uga-income: #15803d;
+                --uga-expense: #b91c1c;
             }
 
-            body { background: #ffffff; }
+            body { background: var(--uga-background); }
             .card { box-shadow: none; }
             .theme-switcher,
             .filters,

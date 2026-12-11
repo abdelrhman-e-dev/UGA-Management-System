@@ -45,18 +45,18 @@ class ExpenseStructureChart extends ChartWidget
             $labels[] = $category->getLabel();
             $data[] = $amount;
             $colors[] = match ($category) {
-                ExpenseCategory::AcademyOps => '#f59e0b',
-                ExpenseCategory::Cafeteria => '#10b981',
-                ExpenseCategory::Advances => '#3b82f6',
-                ExpenseCategory::Salaries => '#ef4444',
-                ExpenseCategory::Other => '#8b5cf6',
+                ExpenseCategory::AcademyOps => 'var(--uga-warning)',
+                ExpenseCategory::Cafeteria => 'var(--uga-success)',
+                ExpenseCategory::Advances => 'var(--uga-primary)',
+                ExpenseCategory::Salaries => 'var(--uga-danger)',
+                ExpenseCategory::Other => 'var(--uga-muted)',
             };
         }
 
         if ($data === []) {
             $labels = ['لا توجد مصروفات'];
             $data = [1];
-            $colors = ['#e5e7eb'];
+            $colors = ['var(--uga-chart-empty)'];
         }
 
         return [

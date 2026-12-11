@@ -1,0 +1,71 @@
+:root {
+    color-scheme: light;
+
+    --uga-background: #f7f7fb;
+    --uga-surface: #fdfcfe;
+    --uga-surface-muted: #f1f0f7;
+    --uga-border: #e4e2ef;
+    --uga-text: #17152a;
+    --uga-muted: #5b5870;
+    --uga-primary: #6d28d9;
+    --uga-primary-hover: #5b21b6;
+    --uga-on-primary: #f7f7fb;
+    --uga-primary-soft: #f1ebff;
+    --uga-accent: #b45309;
+    --uga-on-accent: #f7f7fb;
+    --uga-success: #15803d;
+    --uga-success-soft: rgba(21, 128, 61, 0.12);
+    --uga-on-success: #f7f7fb;
+    --uga-danger: #b91c1c;
+    --uga-danger-soft: #fef2f2;
+    --uga-danger-border: #fecaca;
+    --uga-on-danger: #f7f7fb;
+    --uga-warning: #b45309;
+    --uga-warning-soft: rgba(180, 83, 9, 0.12);
+    --uga-on-warning: #f7f7fb;
+    --uga-focus: rgba(109, 40, 217, 0.32);
+    --uga-overlay: rgba(23, 21, 42, 0.48);
+    --uga-shadow: 0 1px 2px rgba(23, 21, 42, 0.06);
+    --uga-shadow-raised: 0 10px 30px rgba(23, 21, 42, 0.06);
+    --uga-logo-plate: #fdfcfe;
+    --uga-income: var(--uga-success);
+    --uga-expense: var(--uga-danger);
+    --uga-chart-1: var(--uga-primary);
+    --uga-chart-2: var(--uga-success);
+    --uga-chart-3: var(--uga-warning);
+    --uga-chart-4: var(--uga-danger);
+    --uga-chart-5: var(--uga-muted);
+    --uga-chart-empty: var(--uga-border);
+}
+
+html.dark {
+    color-scheme: dark;
+
+    --uga-background: #0f0e17;
+    --uga-surface: #191826;
+    --uga-surface-muted: #201e32;
+    --uga-border: #2e2c42;
+    --uga-text: #f1f0f7;
+    --uga-muted: #a8a5bc;
+    --uga-primary: #a78bfa;
+    --uga-primary-hover: #c4b5fd;
+    --uga-on-primary: #17152a;
+    --uga-primary-soft: rgba(167, 139, 250, 0.14);
+    --uga-accent: #fbbf24;
+    --uga-on-accent: #17152a;
+    --uga-success: #4ade80;
+    --uga-success-soft: rgba(74, 222, 128, 0.14);
+    --uga-on-success: #17152a;
+    --uga-danger: #f87171;
+    --uga-danger-soft: rgba(248, 113, 113, 0.12);
+    --uga-danger-border: rgba(248, 113, 113, 0.4);
+    --uga-on-danger: #17152a;
+    --uga-warning: #fbbf24;
+    --uga-warning-soft: rgba(251, 191, 36, 0.14);
+    --uga-on-warning: #17152a;
+    --uga-focus: rgba(167, 139, 250, 0.38);
+    --uga-overlay: rgba(15, 14, 23, 0.62);
+    --uga-shadow: 0 1px 2px rgba(15, 14, 23, 0.28);
+    --uga-shadow-raised: 0 10px 30px rgba(15, 14, 23, 0.3);
+    --uga-logo-plate: #fdfcfe;
+}

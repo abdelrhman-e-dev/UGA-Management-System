@@ -41,16 +41,16 @@ class PlayerStatusChart extends ChartWidget
             $labels[] = $status->getLabel();
             $data[] = $total;
             $colors[] = match ($status) {
-                PlayerStatus::Active => '#10b981',
-                PlayerStatus::Suspended => '#f59e0b',
-                PlayerStatus::Expired => '#6b7280',
+                PlayerStatus::Active => 'var(--uga-success)',
+                PlayerStatus::Suspended => 'var(--uga-warning)',
+                PlayerStatus::Expired => 'var(--uga-muted)',
             };
         }
 
         if ($data === []) {
             $labels = ['لا يوجد لاعبون'];
             $data = [1];
-            $colors = ['#e5e7eb'];
+            $colors = ['var(--uga-chart-empty)'];
         }
 
         return [
