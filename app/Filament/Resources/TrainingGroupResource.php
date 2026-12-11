@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TrainingGroupResource\Pages;
 use App\Models\TrainingGroup;
+use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -174,11 +175,19 @@ class TrainingGroupResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
+                    ->modalHeading('حذف المجموعة')
+                    ->modalDescription('هل أنت متأكد من حذف هذه المجموعة؟ لا يمكن التراجع عن هذا الإجراء.')
+                    ->modalSubmitActionLabel('نعم، احذف')
+                    ->successNotificationTitle('تم حذف المجموعة'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make())
+                        ->modalHeading('حذف المجموعات المحددة')
+                        ->modalDescription('هل أنت متأكد من حذف المجموعات المحددة؟ لا يمكن التراجع عن هذا الإجراء.')
+                        ->modalSubmitActionLabel('نعم، احذف')
+                        ->successNotificationTitle('تم حذف المجموعات المحددة'),
                 ]),
             ])
             ->defaultSort('name');

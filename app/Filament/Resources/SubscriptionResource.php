@@ -8,6 +8,7 @@ use App\Filament\Resources\SubscriptionResource\RelationManagers;
 use App\Models\Player;
 use App\Models\Subscription;
 use App\Models\TrainingGroup;
+use App\Support\DeletionGuard;
 use App\Support\Months;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -199,11 +200,19 @@ class SubscriptionResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
+                    ->modalHeading('حذف الاشتراك')
+                    ->modalDescription('هل أنت متأكد من حذف هذا الاشتراك؟ سيتم حذف المدفوعات المرتبطة به أيضاً ولا يمكن التراجع.')
+                    ->modalSubmitActionLabel('نعم، احذف')
+                    ->successNotificationTitle('تم حذف الاشتراك'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make())
+                        ->modalHeading('حذف الاشتراكات المحددة')
+                        ->modalDescription('هل أنت متأكد من حذف الاشتراكات المحددة؟ سيتم حذف المدفوعات المرتبطة بها أيضاً ولا يمكن التراجع.')
+                        ->modalSubmitActionLabel('نعم، احذف')
+                        ->successNotificationTitle('تم حذف الاشتراكات المحددة'),
                 ]),
             ])
             ->defaultSort('year', 'desc');

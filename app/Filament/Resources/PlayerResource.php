@@ -6,6 +6,7 @@ use App\Enums\PlayerStatus;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\PlayerResource\Pages;
 use App\Models\Player;
+use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -173,11 +174,19 @@ class PlayerResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
+                    ->modalHeading('حذف اللاعب')
+                    ->modalDescription('هل أنت متأكد من حذف هذا اللاعب؟ لا يمكن التراجع عن هذا الإجراء.')
+                    ->modalSubmitActionLabel('نعم، احذف')
+                    ->successNotificationTitle('تم حذف اللاعب'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make())
+                        ->modalHeading('حذف اللاعبين المحددين')
+                        ->modalDescription('هل أنت متأكد من حذف اللاعبين المحددين؟ لا يمكن التراجع عن هذا الإجراء.')
+                        ->modalSubmitActionLabel('نعم، احذف')
+                        ->successNotificationTitle('تم حذف اللاعبين المحددين'),
                 ]),
             ])
             ->defaultSort('full_name');

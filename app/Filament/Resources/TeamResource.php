@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\TeamResource\Pages;
 use App\Models\Team;
+use App\Support\DeletionGuard;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -117,11 +118,19 @@ class TeamResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
+                    ->modalHeading('حذف الفريق')
+                    ->modalDescription('هل أنت متأكد من حذف هذا الفريق؟ لا يمكن التراجع عن هذا الإجراء.')
+                    ->modalSubmitActionLabel('نعم، احذف')
+                    ->successNotificationTitle('تم حذف الفريق'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    DeletionGuard::configureBulkDeleteAction(Tables\Actions\DeleteBulkAction::make())
+                        ->modalHeading('حذف الفرق المحددة')
+                        ->modalDescription('هل أنت متأكد من حذف الفرق المحددة؟ لا يمكن التراجع عن هذا الإجراء.')
+                        ->modalSubmitActionLabel('نعم، احذف')
+                        ->successNotificationTitle('تم حذف الفرق المحددة'),
                 ]),
             ])
             ->defaultSort('name');
