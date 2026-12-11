@@ -1,0 +1,16 @@
+kind: wasmer.io/App.v0
+owner: abdelrhman-e-dev
+name: uga-management-system
+package: .
+
+jobs:
+  - name: migrate-database
+    trigger: pre-deployment
+    timeout: 10m
+    action:
+      execute:
+        command: php
+        cli_args:
+          - artisan
+          - migrate
+          - --force
