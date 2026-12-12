@@ -8,17 +8,21 @@ enum ExpenseCategory: string implements HasLabel
 {
     case AcademyOps = 'academy_ops';
     case Cafeteria = 'cafeteria';
-    case Advances = 'advances';
     case Salaries = 'salaries';
+    case Utilities = 'utilities';
+    case Private = 'private';
+    case Advances = 'advances';
     case Other = 'other';
 
     public function getLabel(): string
     {
         return match ($this) {
-            self::AcademyOps => 'تشغيل الأكاديمية',
-            self::Cafeteria => 'الكافتيريا',
-            self::Advances => 'سلف وعهد',
+            self::AcademyOps => 'مصروفات الأكاديمية',
+            self::Cafeteria => 'مصروفات الكافتيريا',
             self::Salaries => 'رواتب',
+            self::Utilities => 'إيجار ومياه وكهرباء',
+            self::Private => 'برايفيت (نصيب المدرب)',
+            self::Advances => 'سلف وعهد',
             self::Other => 'أخرى',
         };
     }

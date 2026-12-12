@@ -361,7 +361,7 @@ class LegacyImportService
 
             $this->upsertExpense(
                 $date,
-                ExpenseCategory::AcademyOps,
+                ExpenseCategory::Private,
                 $this->number($row['private_captains'] ?? null),
                 'Legacy inventory import: private captains',
                 $report,
@@ -377,7 +377,7 @@ class LegacyImportService
 
             $this->upsertExpense(
                 $date,
-                ExpenseCategory::AcademyOps,
+                ExpenseCategory::Utilities,
                 $this->number($row['electricity'] ?? null),
                 'Legacy inventory import: electricity',
                 $report,
@@ -385,7 +385,7 @@ class LegacyImportService
 
             $this->upsertExpense(
                 $date,
-                ExpenseCategory::AcademyOps,
+                ExpenseCategory::Utilities,
                 $this->number($row['rent_water'] ?? null),
                 'Legacy inventory import: rent and water',
                 $report,
@@ -437,7 +437,7 @@ class LegacyImportService
 
         $this->upsertExpense(
             $date,
-            ExpenseCategory::AcademyOps,
+            ExpenseCategory::Private,
             $this->number($row['private_captains'] ?? null),
             'Legacy inventory import: opening balance private captains',
             $report,
@@ -453,7 +453,7 @@ class LegacyImportService
 
         $this->upsertExpense(
             $date,
-            ExpenseCategory::AcademyOps,
+            ExpenseCategory::Utilities,
             $this->number($row['electricity'] ?? null),
             'Legacy inventory import: opening balance electricity',
             $report,
@@ -461,7 +461,7 @@ class LegacyImportService
 
         $this->upsertExpense(
             $date,
-            ExpenseCategory::AcademyOps,
+            ExpenseCategory::Utilities,
             $this->number($row['rent_water'] ?? null),
             'Legacy inventory import: opening balance rent and water',
             $report,
