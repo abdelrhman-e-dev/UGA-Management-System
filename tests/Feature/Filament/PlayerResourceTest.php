@@ -60,6 +60,38 @@ class PlayerResourceTest extends TestCase
         $this->get("/admin/players/{$player->id}/edit")->assertOk()->assertSee($player->code);
     }
 
+    public function test_players_can_be_filtered_by_team(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+        $otherTeam = Team::create(['name' => 'فريق آخر', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 500,
+        ]);
+        $otherGroup = TrainingGroup::create([
+            'team_id' => $otherTeam->id,
+            'name' => 'مجموعة ب',
+            'default_fee' => 500,
+        ]);
+        $player = Player::create([
+            'full_name' => 'محمد أحمد',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $otherPlayer = Player::create([
+            'full_name' => 'أحمد محمد',
+            'training_group_id' => $otherGroup->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        Livewire::test(ListPlayers::class)
+            ->assertCanSeeTableRecords([$player, $otherPlayer])
+            ->filterTable('team_id', $team->id)
+            ->assertCanSeeTableRecords([$player])
+            ->assertCanNotSeeTableRecords([$otherPlayer]);
+    }
+
     public function test_player_code_is_generated_automatically(): void
     {
         $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);

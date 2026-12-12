@@ -17,6 +17,7 @@ use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class PlayerResource extends Resource
 {
@@ -195,10 +196,22 @@ class PlayerResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                Tables\Filters\SelectFilter::make('training_group_id')
-                    ->label('المجموعة')
-                    ->relationship('trainingGroup', 'name')
-                    ->searchable(),
+                Tables\Filters\SelectFilter::make('team_id')
+                    ->label('الفريق')
+                    ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->query(function (Builder $query, array $data): Builder {
+                        $teamId = $data['value'] ?? null;
+
+                        if (blank($teamId)) {
+                            return $query;
+                        }
+
+                        return $query->whereHas(
+                            'trainingGroup',
+                            fn (Builder $query): Builder => $query->where('team_id', $teamId),
+                        );
+                    }),
                 Tables\Filters\SelectFilter::make('status')
                     ->label('الحالة')
                     ->options(PlayerStatus::class),
