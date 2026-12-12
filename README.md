@@ -1,58 +1,202 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# UGA Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+UGA Management System is a web-based academy management platform developed for **Umbrella Academy (UGA Sports Academy)**. It provides a centralized system for managing players, teams, training groups, subscriptions, staff, payroll, expenses, revenues, and director-level reporting.
 
-## About Laravel
+The application is built with Laravel, Filament, Livewire, and Tailwind CSS, with an Arabic-first, right-to-left administrative interface. It is designed to replace fragmented spreadsheets with a consistent operational and financial workflow.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Official academy page: [UGA Sports Academy on Facebook](https://www.facebook.com/UGASportsAcademy)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Key Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Arabic-first, right-to-left administrative interface with light and dark modes.
+- Role-based access for administrators and accountants.
+- Player registration with team-filtered training group selection.
+- Team and training group management.
+- Coach and assistant assignments across multiple teams and groups.
+- Job grade management with configurable default salaries.
+- Subscription tracking with monthly required, paid, discount, and arrears amounts.
+- Payroll generation and staff salary management.
+- Revenue and expense management, including daily financial entry.
+- Dashboard analytics, charts, and summary widgets.
+- Director report portal with password-protected access, configurable widgets, and PDF and Excel exports.
+- Deletion safeguards to prevent removing records that are still required by related data.
+- Legacy data import and reconciliation commands for migrating cleaned spreadsheet data.
+- Automated feature and unit test coverage.
 
-## Learning Laravel
+## Technology Stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| Layer | Technology |
+| --- | --- |
+| Backend | PHP 8.3, Laravel 13 |
+| Administration | Filament 3, Livewire 3 |
+| Frontend | Blade, Tailwind CSS 4, Vite 8 |
+| Database | MySQL 8.0 |
+| Testing | PHPUnit 12, SQLite in-memory |
+| Reporting | mPDF, PhpSpreadsheet |
+| Code style | Laravel Pint |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Requirements
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+- PHP 8.3 or newer
+- Composer 2
+- Node.js 20.19 or newer, or Node.js 22.12 or newer
+- MySQL 8.0, or Docker for the provided MySQL service
+- Required PHP extensions for Laravel, mPDF, and PhpSpreadsheet
 
-## Agentic Development
+## Local Installation
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+1. Clone the repository and enter the project directory.
+
+2. Install PHP dependencies:
+
+   ```bash
+   composer install
+   ```
+
+3. Create the environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   On Windows:
+
+   ```powershell
+   copy .env.example .env
+   ```
+
+4. Generate the application key:
+
+   ```bash
+   php artisan key:generate
+   ```
+
+5. Start the MySQL service using Docker:
+
+   ```bash
+   docker compose up -d mysql
+   ```
+
+   The application is configured to use MySQL on `127.0.0.1:3307`. If you use an existing MySQL server, update the `DB_*` values in `.env` accordingly.
+
+   Optional: start phpMyAdmin at `http://localhost:8082`.
+
+   ```bash
+   docker compose up -d phpmyadmin
+   ```
+
+6. Run the database migrations:
+
+   ```bash
+   php artisan migrate
+   ```
+
+7. Install and build the frontend assets:
+
+   ```bash
+   npm install
+   npm run build
+   ```
+
+8. Start the application:
+
+   ```bash
+   php artisan serve
+   ```
+
+9. For local development only, create a starter administrator account:
+
+   ```bash
+   php artisan db:seed
+   ```
+
+   The development seeder creates `test@example.com` with the password `password`. Replace or remove this account before deploying to a production environment.
+
+## Application Access
+
+- Administration panel: `http://localhost:8000/admin`
+- Director report portal: `http://localhost:8000/director-report/login`
+
+The director portal password is configured from the **Director Settings** page in the administration panel.
+
+## Legacy Data Import
+
+Cleaned CSV files are stored in `database/imports/cleaned`. The import command defaults to a dry run and only writes changes when `--commit` is supplied.
 
 ```bash
-composer require laravel/boost --dev
+# Validate and preview without writing
+php artisan import:legacy --dry-run
 
-php artisan boost:install
+# Import and persist the cleaned data
+php artisan import:legacy --commit
+
+# Reconcile imported totals against the source data
+php artisan reconcile:legacy
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Testing
 
-## Contributing
+The test suite uses an in-memory SQLite database and does not require the MySQL service.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan test
+```
 
-## Code of Conduct
+Run the compact test output:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+php artisan test --compact
+```
 
-## Security Vulnerabilities
+Run the code formatter:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+vendor/bin/pint
+```
+
+## Project Structure
+
+```text
+app/
+  Console/Commands/          Legacy import and reconciliation commands
+  Enums/                     Domain enums
+  Filament/Resources/        Administrative CRUD resources
+  Filament/Widgets/          Dashboard widgets and charts
+  Http/Controllers/          Director portal and export controllers
+  Models/                    Eloquent models
+  Services/                  Reporting and legacy import services
+  Support/                   Shared domain and validation helpers
+database/
+  imports/cleaned/           Cleaned legacy CSV inputs
+  migrations/                Database schema
+resources/
+  css/filament/admin/        Administration panel theme
+  views/                     Blade views and director portal templates
+routes/
+  web.php                    Administration, portal, and export routes
+tests/
+  Feature/                   Feature and Filament tests
+  Unit/                      Unit tests
+```
+
+## Production Notes
+
+Before deploying to production:
+
+- Set `APP_ENV=production` and `APP_DEBUG=false`.
+- Configure a production database and application URL.
+- Run `php artisan migrate --force`.
+- Build frontend assets with `npm ci && npm run build`.
+- Run `php artisan optimize`.
+- Replace the development seeded account and configure the director portal password.
+- Ensure the web server has appropriate permissions for `storage` and `bootstrap/cache`.
+
+## Contact
+
+For academy-related inquiries, use the official Facebook page:
+
+[https://www.facebook.com/UGASportsAcademy](https://www.facebook.com/UGASportsAcademy)
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is intended for internal use by Umbrella Academy. Refer to the repository owner for licensing and usage terms.
