@@ -47,8 +47,10 @@ class ExpenseStructureChart extends ChartWidget
             $colors[] = match ($category) {
                 ExpenseCategory::AcademyOps => 'var(--uga-warning)',
                 ExpenseCategory::Cafeteria => 'var(--uga-success)',
-                ExpenseCategory::Advances => 'var(--uga-primary)',
                 ExpenseCategory::Salaries => 'var(--uga-danger)',
+                ExpenseCategory::Utilities => 'var(--uga-accent)',
+                ExpenseCategory::Private => 'var(--uga-primary)',
+                ExpenseCategory::Advances => 'var(--uga-chart-2)',
                 ExpenseCategory::Other => 'var(--uga-muted)',
             };
         }

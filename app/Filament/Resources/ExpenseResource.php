@@ -63,12 +63,14 @@ class ExpenseResource extends Resource
                             ->default(today())
                             ->prefixIcon('heroicon-o-calendar'),
                         Forms\Components\Select::make('staff_id')
-                            ->label('الموظف (اختياري)')
+                            ->label(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Private
+                                ? 'المدرب (اختياري)'
+                                : 'الموظف (اختياري)')
                             ->relationship('staff', 'name')
                             ->searchable()
                             ->preload()
                             ->prefixIcon('heroicon-o-user')
-                            ->visible(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances),
+                            ->visible(fn (Get $get) => in_array(self::categoryOf($get('category')), [ExpenseCategory::Advances, ExpenseCategory::Private], true)),
                     ]),
                 Forms\Components\Section::make('الوصف')
                     ->icon('heroicon-o-document-text')
@@ -97,8 +99,9 @@ class ExpenseResource extends Resource
                     ->color(fn ($state) => match (self::categoryOf($state)) {
                         ExpenseCategory::AcademyOps => 'info',
                         ExpenseCategory::Cafeteria => 'warning',
-                        ExpenseCategory::Advances => 'danger',
                         ExpenseCategory::Salaries => 'success',
+                        ExpenseCategory::Utilities => 'primary',
+                        ExpenseCategory::Private => 'danger',
                         default => 'gray',
                     })
                     ->sortable(),
@@ -113,7 +116,7 @@ class ExpenseResource extends Resource
                     ->date('d/m/Y')
                     ->sortable(),
                 Tables\Columns\TextColumn::make('staff.name')
-                    ->label('الموظف')
+                    ->label('الموظف / المدرب')
                     ->searchable()
                     ->placeholder('—')
                     ->toggleable(),
@@ -138,7 +141,7 @@ class ExpenseResource extends Resource
                     ->label('النوع')
                     ->options(ExpenseCategory::class),
                 Tables\Filters\SelectFilter::make('staff_id')
-                    ->label('الموظف')
+                    ->label('الموظف / المدرب')
                     ->relationship('staff', 'name')
                     ->searchable(),
                 Tables\Filters\Filter::make('expense_date')
