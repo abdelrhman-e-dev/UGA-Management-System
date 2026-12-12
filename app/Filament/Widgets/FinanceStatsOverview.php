@@ -34,11 +34,11 @@ class FinanceStatsOverview extends StatsOverviewWidget
         $income = $subscriptionIncome + $otherIncome;
 
         $expenses = (float) Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
+            ->forTargetMonth($year, $month)
             ->sum('amount');
 
         $salaryExpenses = (float) Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
+            ->forTargetMonth($year, $month)
             ->where('category', ExpenseCategory::Salaries->value)
             ->sum('amount');
 

@@ -23,10 +23,7 @@ class ExpenseStructureChart extends ChartWidget
     protected function getData(): array
     {
         $expenses = Expense::query()
-            ->whereBetween('expense_date', [
-                now()->startOfMonth()->toDateString(),
-                now()->endOfMonth()->toDateString(),
-            ])
+            ->forTargetMonth(now()->year, now()->month)
             ->selectRaw('category, SUM(amount) as total')
             ->groupBy('category')
             ->pluck('total', 'category');

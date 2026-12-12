@@ -39,10 +39,10 @@ class IncomeExpenseChart extends ChartWidget
             });
 
         Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
-            ->get(['expense_date', 'amount'])
+            ->forTargetYear($year)
+            ->get(['target_year', 'target_month', 'expense_date', 'amount'])
             ->each(function (Expense $expense) use (&$expenses): void {
-                $expenses[$expense->expense_date->month] += (float) $expense->amount;
+                $expenses[$expense->resolvedTargetMonth()] += (float) $expense->amount;
             });
 
         return [

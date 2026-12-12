@@ -154,9 +154,21 @@ class DailyEntry extends Page
                         ->minValue(0.01)
                         ->suffix('ج.م'),
                     Forms\Components\DatePicker::make('expense_date')
-                        ->label('التاريخ')
+                        ->label('تاريخ الدفع')
                         ->required()
                         ->default(today()),
+                    Forms\Components\Select::make('target_year')
+                        ->label('سنة الاحتساب')
+                        ->options(fn () => collect(range(now()->year - 5, now()->year + 1))
+                            ->mapWithKeys(fn (int $year) => [$year => (string) $year])
+                            ->all())
+                        ->default(fn () => (int) ($this->data['year'] ?? now()->year))
+                        ->required(),
+                    Forms\Components\Select::make('target_month')
+                        ->label('شهر الاحتساب')
+                        ->options(Months::options())
+                        ->default(fn () => (int) ($this->data['month'] ?? now()->month))
+                        ->required(),
                     Forms\Components\Select::make('staff_id')
                         ->label(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Private
                             ? 'المدرب (اختياري)'

@@ -6,6 +6,7 @@ use App\Enums\ExpenseCategory;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\ExpenseResource\Pages;
 use App\Models\Expense;
+use App\Support\Months;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Forms\Get;
@@ -39,7 +40,7 @@ class ExpenseResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Section::make('بيانات المصروف')
-                    ->description('حدّد نوع المصروف وقيمته والتاريخ المرتبط به.')
+                    ->description('حدّد نوع المصروف وقيمته وتاريخ الدفع.')
                     ->icon('heroicon-o-arrow-trending-down')
                     ->columns(2)
                     ->schema([
@@ -71,6 +72,26 @@ class ExpenseResource extends Resource
                             ->preload()
                             ->prefixIcon('heroicon-o-user')
                             ->visible(fn (Get $get) => in_array(self::categoryOf($get('category')), [ExpenseCategory::Advances, ExpenseCategory::Private], true)),
+                    ]),
+                Forms\Components\Section::make('شهر احتساب المصروف')
+                    ->description('يُستخدم هذا الشهر في التقارير، ويمكن أن يختلف عن تاريخ الدفع.')
+                    ->icon('heroicon-o-calendar-days')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\Select::make('target_year')
+                            ->label('سنة الاحتساب')
+                            ->options(fn () => collect(range(now()->year - 5, now()->year + 1))
+                                ->mapWithKeys(fn (int $year) => [$year => (string) $year])
+                                ->all())
+                            ->default(now()->year)
+                            ->required()
+                            ->prefixIcon('heroicon-o-calendar'),
+                        Forms\Components\Select::make('target_month')
+                            ->label('شهر الاحتساب')
+                            ->options(Months::options())
+                            ->default(now()->month)
+                            ->required()
+                            ->prefixIcon('heroicon-o-calendar-days'),
                     ]),
                 Forms\Components\Section::make('الوصف')
                     ->icon('heroicon-o-document-text')
@@ -112,9 +133,13 @@ class ExpenseResource extends Resource
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
                 Tables\Columns\TextColumn::make('expense_date')
-                    ->label('التاريخ')
+                    ->label('تاريخ الدفع')
                     ->date('d/m/Y')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('target_year')
+                    ->label('شهر الاحتساب')
+                    ->formatStateUsing(fn ($state, Expense $record) => Months::options()[$record->resolvedTargetMonth()].' '.$record->resolvedTargetYear())
+                    ->sortable(['target_year', 'target_month']),
                 Tables\Columns\TextColumn::make('staff.name')
                     ->label('الموظف / المدرب')
                     ->searchable()
@@ -145,7 +170,7 @@ class ExpenseResource extends Resource
                     ->relationship('staff', 'name')
                     ->searchable(),
                 Tables\Filters\Filter::make('expense_date')
-                    ->label('الفترة')
+                    ->label('تاريخ الدفع')
                     ->form([
                         Forms\Components\DatePicker::make('from')->label('من'),
                         Forms\Components\DatePicker::make('until')->label('إلى'),
@@ -154,6 +179,23 @@ class ExpenseResource extends Resource
                         return $query
                             ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDate('expense_date', '>=', $date))
                             ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDate('expense_date', '<=', $date));
+                    }),
+                Tables\Filters\Filter::make('target_month')
+                    ->label('شهر الاحتساب')
+                    ->form([
+                        Forms\Components\Select::make('year')
+                            ->label('السنة')
+                            ->options(fn () => collect(range(now()->year - 5, now()->year + 1))
+                                ->mapWithKeys(fn (int $year) => [$year => (string) $year])
+                                ->all()),
+                        Forms\Components\Select::make('month')
+                            ->label('الشهر')
+                            ->options(Months::options()),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when($data['year'] ?? null, fn (Builder $query, $year) => $query->where('target_year', $year))
+                            ->when($data['month'] ?? null, fn (Builder $query, $month) => $query->where('target_month', $month));
                     }),
             ])
             ->filtersFormColumns(2)
