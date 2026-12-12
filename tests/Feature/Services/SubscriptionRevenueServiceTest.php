@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature\Services;
+
+use App\Enums\PlayerStatus;
+use App\Models\Player;
+use App\Models\Subscription;
+use App\Models\SubscriptionPayment;
+use App\Models\Team;
+use App\Models\TrainingGroup;
+use App\Services\SubscriptionRevenueService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SubscriptionRevenueServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_it_buckets_payments_by_target_month(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 100,
+            'paid_at' => '2026-12-05',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $result = app(SubscriptionRevenueService::class)->forMonth(2026, 12);
+
+        $this->assertSame(600.0, $result['before']);
+        $this->assertSame(['2026-12-05' => 100.0], $result['byDate']);
+        $this->assertSame(300.0, $result['after']);
+        $this->assertSame(1000.0, $result['total']);
+    }
+
+    public function test_it_totals_payments_for_the_target_month(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $this->assertSame(900.0, app(SubscriptionRevenueService::class)->totalForMonth(2026, 12));
+        $this->assertSame(0.0, app(SubscriptionRevenueService::class)->totalForMonth(2026, 11));
+        $this->assertSame(0.0, app(SubscriptionRevenueService::class)->totalForMonth(2027, 1));
+    }
+
+    public function test_it_groups_yearly_totals_by_target_month(): void
+    {
+        $december = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $december->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $december->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $january = $this->createSubscription(2027, 1, 500);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $january->id,
+            'amount' => 500,
+            'paid_at' => '2026-12-20',
+        ]);
+
+        $service = app(SubscriptionRevenueService::class);
+
+        $this->assertSame(900.0, $service->totalsForYear(2026)[12]);
+        $this->assertSame(0.0, $service->totalsForYear(2026)[1]);
+        $this->assertSame(500.0, $service->totalsForYear(2027)[1]);
+    }
+
+    private function createSubscription(int $year, int $month, float $required): Subscription
+    {
+        $team = Team::create([
+            'name' => 'فريق '.$year.'-'.$month,
+            'is_active' => true,
+        ]);
+
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة '.$year.'-'.$month,
+            'default_fee' => $required,
+        ]);
+
+        $player = Player::create([
+            'full_name' => 'لاعب '.$year.'-'.$month,
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        return Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => $year,
+            'month' => $month,
+            'required_amount' => $required,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => $required,
+        ]);
+    }
+}

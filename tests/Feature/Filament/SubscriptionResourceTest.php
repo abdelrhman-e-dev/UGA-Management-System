@@ -70,7 +70,9 @@ class SubscriptionResourceTest extends TestCase
         $this->get('/admin/subscriptions/create')
             ->assertOk()
             ->assertSee('الفريق')
-            ->assertSee('اختر الفريق أولًا');
+            ->assertSee('اختر الفريق أولًا')
+            ->assertSee('المدفوعات')
+            ->assertSee('إضافة دفعة');
         $this->get("/admin/subscriptions/{$subscription->id}/edit")->assertOk()->assertSee('دفعة أولى');
     }
 
@@ -103,6 +105,136 @@ class SubscriptionResourceTest extends TestCase
         $this->assertSame($player->id, $subscription->player_id);
         $this->assertSame($group->id, $subscription->training_group_id);
         $this->assertSame('750.00', $subscription->required_amount);
+        $this->assertSame('0.00', $subscription->paid_amount);
+        $this->assertSame('750.00', $subscription->arrears_amount);
+    }
+
+    public function test_creating_subscription_with_payments_calculates_totals(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 750,
+        ]);
+        $player = Player::create([
+            'full_name' => 'محمد أحمد',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        Livewire::test(CreateSubscription::class)
+            ->fillForm([
+                'team_id' => $team->id,
+                'player_id' => $player->id,
+                'year' => 2026,
+                'month' => 7,
+                'payments' => [
+                    [
+                        'amount' => 300,
+                        'paid_at' => '2026-07-10',
+                        'notes' => 'دفعة أولى',
+                    ],
+                    [
+                        'amount' => 200,
+                        'paid_at' => '2026-07-20',
+                        'notes' => 'دفعة ثانية',
+                    ],
+                ],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $subscription = Subscription::query()->sole();
+
+        $this->assertSame('500.00', $subscription->paid_amount);
+        $this->assertSame('250.00', $subscription->arrears_amount);
+        $this->assertSame('2026-07-20', $subscription->payment_date->toDateString());
+        $this->assertDatabaseHas('subscription_payments', [
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2026-07-10 00:00:00',
+            'notes' => 'دفعة أولى',
+        ]);
+        $this->assertDatabaseHas('subscription_payments', [
+            'subscription_id' => $subscription->id,
+            'amount' => 200,
+            'paid_at' => '2026-07-20 00:00:00',
+            'notes' => 'دفعة ثانية',
+        ]);
+    }
+
+    public function test_edit_subscription_does_not_show_create_payments_repeater(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 750,
+        ]);
+        $player = Player::create([
+            'full_name' => 'محمد أحمد',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+        ]);
+
+        Livewire::test(EditSubscription::class, ['record' => $subscription->getRouteKey()])
+            ->assertFormFieldDoesNotExist('payments');
+    }
+
+    public function test_editing_subscription_keeps_payments_when_create_repeater_is_hidden(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 750,
+        ]);
+        $player = Player::create([
+            'full_name' => 'محمد أحمد',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 300,
+            'discount_amount' => 0,
+            'arrears_amount' => 450,
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2026-07-10',
+        ]);
+
+        Livewire::test(EditSubscription::class, ['record' => $subscription->getRouteKey()])
+            ->fillForm([
+                'required_amount' => 750,
+                'discount_amount' => 0,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $subscription->refresh();
+
+        $this->assertSame('300.00', $subscription->paid_amount);
+        $this->assertSame('450.00', $subscription->arrears_amount);
+        $this->assertDatabaseCount('subscription_payments', 1);
     }
 
     public function test_subscription_player_must_belong_to_the_selected_team(): void

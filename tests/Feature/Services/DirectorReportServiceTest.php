@@ -111,6 +111,60 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(0.0, $report['yearlyTable']['totals']['expenses']);
     }
 
+    public function test_it_allocates_subscription_income_to_the_target_month(): void
+    {
+        $team = Team::create(['name' => 'فريق', 'is_active' => true]);
+
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة',
+            'default_fee' => 1000,
+        ]);
+
+        $player = Player::create([
+            'full_name' => 'لاعب',
+            'guardian_phone' => '01100000000',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        $december = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 12,
+            'required_amount' => 1000,
+            'paid_amount' => 900,
+            'discount_amount' => 0,
+            'arrears_amount' => 100,
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $december->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $december->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $report = app(DirectorReportService::class)->build(2026, 12, 2026, 11);
+        $decemberRow = collect($report['yearlyTable']['rows'])->firstWhere('month', 12);
+
+        $this->assertSame(900.0, $report['currentMonth']['subscriptionIncome']);
+        $this->assertSame(900.0, $report['currentMonth']['income']);
+        $this->assertSame(900.0, $decemberRow['income']);
+
+        $november = app(DirectorReportService::class)->build(2026, 11, 2026, 10);
+        $january = app(DirectorReportService::class)->build(2027, 1, 2026, 12);
+
+        $this->assertSame(0.0, $november['currentMonth']['subscriptionIncome']);
+        $this->assertSame(0.0, $january['currentMonth']['subscriptionIncome']);
+    }
+
     private function seedFinancials(): void
     {
         $team = Team::create(['name' => 'فريق', 'is_active' => true]);

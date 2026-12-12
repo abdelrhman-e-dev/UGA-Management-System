@@ -74,7 +74,7 @@ class DailyLedgerServiceTest extends TestCase
             'revenue_date' => '2027-01-01',
         ]);
 
-        $days = (new DailyLedgerService)->forMonth(2026, 12);
+        $days = app(DailyLedgerService::class)->forMonth(2026, 12);
 
         $this->assertCount(31, $days);
 
@@ -91,10 +91,121 @@ class DailyLedgerServiceTest extends TestCase
 
     public function test_it_returns_only_the_days_of_the_selected_month(): void
     {
-        $days = (new DailyLedgerService)->forMonth(2026, 2);
+        $days = app(DailyLedgerService::class)->forMonth(2026, 2);
 
         $this->assertCount(28, $days);
         $this->assertSame(1, $days->first()['day']);
         $this->assertSame(28, $days->last()['day']);
+    }
+
+    public function test_it_allocates_prepaid_and_late_payments_to_the_target_month(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 100,
+            'paid_at' => '2026-12-05',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $days = app(DailyLedgerService::class)->forMonth(2026, 12);
+
+        $this->assertCount(33, $days);
+        $this->assertSame('before', $days->first()['type']);
+        $this->assertSame('اشتراكات محصلة قبل بداية الشهر', $days->first()['label']);
+        $this->assertSame(600.0, $days->first()['income']);
+        $this->assertSame('after', $days->last()['type']);
+        $this->assertSame('متأخرات محصلة بعد نهاية الشهر', $days->last()['label']);
+        $this->assertSame(300.0, $days->last()['income']);
+        $this->assertSame(100.0, $days->firstWhere('day', 5)['income']);
+        $this->assertSame(1000.0, $days->sum('income'));
+    }
+
+    public function test_it_excludes_target_month_payments_from_other_months(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $november = app(DailyLedgerService::class)->forMonth(2026, 11);
+        $january = app(DailyLedgerService::class)->forMonth(2027, 1);
+
+        $this->assertSame(0.0, $november->sum('income'));
+        $this->assertSame(0.0, $january->sum('income'));
+        $this->assertFalse($november->contains(fn (array $row): bool => $row['type'] !== 'day'));
+        $this->assertFalse($january->contains(fn (array $row): bool => $row['type'] !== 'day'));
+    }
+
+    public function test_it_allocates_a_future_month_payment_to_the_target_month(): void
+    {
+        $subscription = $this->createSubscription(2027, 1, 500);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 500,
+            'paid_at' => '2026-12-20',
+        ]);
+
+        $december = app(DailyLedgerService::class)->forMonth(2026, 12);
+        $january = app(DailyLedgerService::class)->forMonth(2027, 1);
+
+        $this->assertSame(0.0, $december->sum('income'));
+        $this->assertCount(31, $december);
+        $this->assertSame('before', $january->first()['type']);
+        $this->assertSame(500.0, $january->first()['income']);
+        $this->assertSame(500.0, $january->sum('income'));
+    }
+
+    private function createSubscription(int $year, int $month, float $required): Subscription
+    {
+        $team = Team::create([
+            'name' => 'فريق '.$year.'-'.$month,
+            'is_active' => true,
+        ]);
+
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة '.$year.'-'.$month,
+            'default_fee' => $required,
+        ]);
+
+        $player = Player::create([
+            'full_name' => 'لاعب '.$year.'-'.$month,
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        return Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => $year,
+            'month' => $month,
+            'required_amount' => $required,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => $required,
+        ]);
     }
 }

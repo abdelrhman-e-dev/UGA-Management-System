@@ -137,6 +137,36 @@ class SubscriptionResource extends Resource
                             ->minValue(0)
                             ->suffix('ج.م'),
                     ]),
+                Forms\Components\Section::make('المدفوعات')
+                    ->description('أضف الدفعات المحصلة مع الاشتراك. سيتم تحديث المدفوع والمتأخرات تلقائياً بعد الحفظ.')
+                    ->icon('heroicon-o-banknotes')
+                    ->visibleOn('create')
+                    ->schema([
+                        Forms\Components\Repeater::make('payments')
+                            ->relationship('payments')
+                            ->label('الدفعات')
+                            ->addActionLabel('إضافة دفعة')
+                            ->defaultItems(0)
+                            ->columns(2)
+                            ->schema([
+                                Forms\Components\TextInput::make('amount')
+                                    ->label('المبلغ')
+                                    ->numeric()
+                                    ->required()
+                                    ->minValue(0.01)
+                                    ->suffix('ج.م'),
+                                Forms\Components\DatePicker::make('paid_at')
+                                    ->label('تاريخ السداد')
+                                    ->required()
+                                    ->default(now())
+                                    ->prefixIcon('heroicon-o-calendar')
+                                    ->helperText('تُحتسب الدفعة على شهر الاشتراك الحالي وليس على تاريخ السداد.'),
+                                Forms\Components\Textarea::make('notes')
+                                    ->label('ملاحظات')
+                                    ->rows(3)
+                                    ->columnSpanFull(),
+                            ]),
+                    ]),
             ]);
     }
 

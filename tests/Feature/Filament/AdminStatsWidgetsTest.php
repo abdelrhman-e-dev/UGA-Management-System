@@ -28,6 +28,7 @@ use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -185,5 +186,51 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee('هيكل المصروفات')
             ->assertSee('توزيع حالات اللاعبين')
             ->assertSee('ملخص مجموعات الفرق');
+    }
+
+    public function test_finance_stats_allocate_prepaid_income_to_the_current_month(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12), function (): void {
+            $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+
+            $group = TrainingGroup::create([
+                'team_id' => $team->id,
+                'name' => 'مجموعة أ',
+                'default_fee' => 1000,
+            ]);
+
+            $player = Player::create([
+                'full_name' => 'محمد أحمد',
+                'guardian_phone' => '01100000000',
+                'training_group_id' => $group->id,
+                'status' => PlayerStatus::Active,
+            ]);
+
+            $subscription = Subscription::create([
+                'player_id' => $player->id,
+                'training_group_id' => $group->id,
+                'year' => 2026,
+                'month' => 12,
+                'required_amount' => 1000,
+                'paid_amount' => 900,
+                'discount_amount' => 0,
+                'arrears_amount' => 100,
+            ]);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => 600,
+                'paid_at' => '2026-11-20',
+            ]);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => 300,
+                'paid_at' => '2027-01-15',
+            ]);
+
+            Livewire::test(FinanceStatsOverview::class)
+                ->assertSee('900.00 ج.م');
+        });
     }
 }
