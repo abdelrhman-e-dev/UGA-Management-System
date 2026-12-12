@@ -57,7 +57,7 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(76.9, $report['expenseStructure']['salaryPercent']);
         $this->assertSame(650.0, $report['expenseStructure']['total']);
         $this->assertSame([
-            ['key' => 'academy_ops', 'label' => 'تشغيل الأكاديمية', 'amount' => 150.0, 'percent' => 23.1],
+            ['key' => 'academy_ops', 'label' => 'مصروفات الأكاديمية', 'amount' => 150.0, 'percent' => 23.1],
             ['key' => 'salaries', 'label' => 'رواتب', 'amount' => 500.0, 'percent' => 76.9],
         ], $report['expenseStructure']['items']);
 
@@ -163,6 +163,37 @@ class DirectorReportServiceTest extends TestCase
 
         $this->assertSame(0.0, $november['currentMonth']['subscriptionIncome']);
         $this->assertSame(0.0, $january['currentMonth']['subscriptionIncome']);
+    }
+
+    public function test_expense_structure_lists_the_requested_categories_in_order(): void
+    {
+        $amounts = [
+            ExpenseCategory::AcademyOps->value => 100,
+            ExpenseCategory::Cafeteria->value => 80,
+            ExpenseCategory::Salaries->value => 200,
+            ExpenseCategory::Utilities->value => 60,
+            ExpenseCategory::Private->value => 40,
+            ExpenseCategory::Advances->value => 20,
+            ExpenseCategory::Other->value => 10,
+        ];
+
+        foreach ($amounts as $category => $amount) {
+            Expense::create([
+                'category' => $category,
+                'amount' => $amount,
+                'expense_date' => '2026-07-15',
+            ]);
+        }
+
+        $structure = app(DirectorReportService::class)->expenseStructure(2026, 7);
+
+        $this->assertSame(array_keys($amounts), array_column($structure['items'], 'key'));
+        $this->assertSame(510.0, $structure['total']);
+        $this->assertSame(39.2, $structure['salaryPercent']);
+        $this->assertSame(
+            ExpenseCategory::Utilities->getLabel(),
+            collect($structure['items'])->firstWhere('key', ExpenseCategory::Utilities->value)['label'],
+        );
     }
 
     private function seedFinancials(): void

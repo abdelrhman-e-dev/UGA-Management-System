@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ExpenseCategory;
 use App\Enums\PayrollStatus;
 use App\Models\Expense;
 use App\Models\Payroll;
@@ -87,6 +88,19 @@ class ImportLegacyDataTest extends LegacyImportTestCase
         $this->assertSame('100.00', Revenue::query()->where('type', 'cafeteria')->sole()->amount);
         $this->assertSame(138.0, (float) Expense::query()->sum('amount'));
 
+        $this->assertSame(
+            ExpenseCategory::Private,
+            Expense::query()->where('description', 'Legacy inventory import: private captains')->sole()->category,
+        );
+        $this->assertSame(
+            ExpenseCategory::Utilities,
+            Expense::query()->where('description', 'Legacy inventory import: electricity')->sole()->category,
+        );
+        $this->assertSame(
+            ExpenseCategory::Utilities,
+            Expense::query()->where('description', 'Legacy inventory import: rent and water')->sole()->category,
+        );
+
         $this->assertDatabaseMissing('expenses', [
             'description' => 'Legacy inventory import: owner drawings',
         ]);
@@ -106,6 +120,7 @@ class ImportLegacyDataTest extends LegacyImportTestCase
             ->sole();
 
         $this->assertSame('25.00', $expense->amount);
+        $this->assertSame(ExpenseCategory::Utilities, $expense->category);
         $this->assertSame('2026-07-01', $expense->expense_date->toDateString());
         $this->assertSame(163.0, (float) Expense::query()->sum('amount'));
     }

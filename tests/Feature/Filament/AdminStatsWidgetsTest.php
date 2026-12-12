@@ -188,6 +188,25 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee('ملخص مجموعات الفرق');
     }
 
+    public function test_expense_structure_chart_renders_utilities_and_private_categories(): void
+    {
+        Expense::create([
+            'category' => ExpenseCategory::Utilities,
+            'amount' => 300,
+            'expense_date' => now()->toDateString(),
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Private,
+            'amount' => 150,
+            'expense_date' => now()->toDateString(),
+        ]);
+
+        Livewire::test(ExpenseStructureChart::class)
+            ->assertSee(ExpenseCategory::Utilities->getLabel())
+            ->assertSee(ExpenseCategory::Private->getLabel());
+    }
+
     public function test_finance_stats_allocate_prepaid_income_to_the_current_month(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 15, 12), function (): void {

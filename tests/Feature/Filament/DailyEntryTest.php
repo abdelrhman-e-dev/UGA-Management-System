@@ -8,6 +8,7 @@ use App\Enums\UserRole;
 use App\Filament\Pages\DailyEntry;
 use App\Models\Expense;
 use App\Models\Revenue;
+use App\Models\Staff;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -72,5 +73,29 @@ class DailyEntryTest extends TestCase
         $this->assertSame(ExpenseCategory::AcademyOps, $expense->category);
         $this->assertSame('75.00', $expense->amount);
         $this->assertSame('2026-12-05', $expense->expense_date->toDateString());
+    }
+
+    public function test_it_records_private_coach_expense_from_the_header_action(): void
+    {
+        $staff = Staff::create([
+            'name' => 'مدرب أحمد',
+            'base_salary' => 5000,
+            'is_active' => true,
+        ]);
+
+        Livewire::test(DailyEntry::class)
+            ->callAction('addExpense', data: [
+                'category' => ExpenseCategory::Private->value,
+                'amount' => 125,
+                'expense_date' => '2026-12-05',
+                'staff_id' => $staff->id,
+            ])
+            ->assertHasNoActionErrors();
+
+        $expense = Expense::query()->sole();
+
+        $this->assertSame(ExpenseCategory::Private, $expense->category);
+        $this->assertSame('125.00', $expense->amount);
+        $this->assertSame($staff->id, $expense->staff_id);
     }
 }
