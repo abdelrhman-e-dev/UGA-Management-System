@@ -6,9 +6,14 @@ use App\Enums\PlayerStatus;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\PlayerResource\Pages;
 use App\Models\Player;
+use App\Models\Team;
+use App\Models\TrainingGroup;
 use App\Support\DeletionGuard;
+use Closure;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
+use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -76,15 +81,48 @@ class PlayerResource extends Resource
                             ->maxLength(20)
                             ->prefixIcon('heroicon-o-device-phone-mobile'),
                     ]),
-                Forms\Components\Section::make('المجموعة التدريبية')
-                    ->description('المجموعة التي يتبعها اللاعب حالياً.')
+                Forms\Components\Section::make('الفريق والمجموعة التدريبية')
+                    ->description('اختر الفريق أولًا لعرض مجموعاته، ثم اختر المجموعة التي يتبعها اللاعب.')
                     ->icon('heroicon-o-calendar-days')
+                    ->columns(2)
                     ->schema([
-                        Forms\Components\Select::make('training_group_id')
-                            ->label('المجموعة')
-                            ->relationship('trainingGroup', 'name')
+                        Forms\Components\Select::make('team_id')
+                            ->label('الفريق')
+                            ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all())
                             ->searchable()
                             ->preload()
+                            ->live()
+                            ->dehydrated(false)
+                            ->afterStateUpdated(fn (Set $set) => $set('training_group_id', null))
+                            ->prefixIcon('heroicon-o-users')
+                            ->helperText('يُستخدم لتصفية المجموعات فقط.'),
+                        Forms\Components\Select::make('training_group_id')
+                            ->label('المجموعة')
+                            ->options(fn (Get $get): array => self::groupOptions($get('team_id')))
+                            ->searchable()
+                            ->preload()
+                            ->disabled(fn (Get $get): bool => blank($get('team_id')))
+                            ->placeholder(fn (Get $get): string => blank($get('team_id')) ? 'اختر الفريق أولًا' : 'اختر المجموعة')
+                            ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                if (blank($value)) {
+                                    return;
+                                }
+
+                                if (blank($get('team_id'))) {
+                                    $fail('اختر الفريق أولًا.');
+
+                                    return;
+                                }
+
+                                $belongsToTeam = TrainingGroup::query()
+                                    ->whereKey($value)
+                                    ->where('team_id', $get('team_id'))
+                                    ->exists();
+
+                                if (! $belongsToTeam) {
+                                    $fail('المجموعة المختارة لا تتبع الفريق المحدد.');
+                                }
+                            })
                             ->prefixIcon('heroicon-o-user-group'),
                     ]),
             ]);
@@ -195,6 +233,22 @@ class PlayerResource extends Resource
     public static function getGloballySearchableAttributes(): array
     {
         return ['code', 'full_name', 'phone', 'guardian_phone', 'guardian_phone_2'];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function groupOptions(mixed $teamId): array
+    {
+        if (blank($teamId)) {
+            return [];
+        }
+
+        return TrainingGroup::query()
+            ->where('team_id', (int) $teamId)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
     }
 
     public static function getRelations(): array

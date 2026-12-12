@@ -42,7 +42,6 @@ return new class extends Migration
                     return;
                 }
 
-                
                 $role = match (true) {
                     str_contains($grade->title, 'مساعد') => 'assistant',
                     str_contains($grade->title, 'مدرب') => 'trainer',
