@@ -65,6 +65,8 @@ class DailyEntryTest extends TestCase
                 'category' => ExpenseCategory::AcademyOps->value,
                 'amount' => 75,
                 'expense_date' => '2026-12-05',
+                'target_year' => 2026,
+                'target_month' => 12,
             ])
             ->assertHasNoActionErrors();
 
@@ -73,6 +75,8 @@ class DailyEntryTest extends TestCase
         $this->assertSame(ExpenseCategory::AcademyOps, $expense->category);
         $this->assertSame('75.00', $expense->amount);
         $this->assertSame('2026-12-05', $expense->expense_date->toDateString());
+        $this->assertSame(2026, $expense->target_year);
+        $this->assertSame(12, $expense->target_month);
     }
 
     public function test_it_records_private_coach_expense_from_the_header_action(): void
@@ -88,6 +92,8 @@ class DailyEntryTest extends TestCase
                 'category' => ExpenseCategory::Private->value,
                 'amount' => 125,
                 'expense_date' => '2026-12-05',
+                'target_year' => 2026,
+                'target_month' => 12,
                 'staff_id' => $staff->id,
             ])
             ->assertHasNoActionErrors();

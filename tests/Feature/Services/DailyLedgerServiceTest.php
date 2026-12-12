@@ -89,6 +89,49 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertSame(-30.0, $day6['net']);
     }
 
+    public function test_it_allocates_expenses_to_the_target_month_regardless_of_payment_date(): void
+    {
+        Expense::create([
+            'category' => ExpenseCategory::Utilities,
+            'amount' => 500,
+            'expense_date' => '2026-11-30',
+            'target_year' => 2026,
+            'target_month' => 12,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Other,
+            'amount' => 300,
+            'expense_date' => '2027-01-02',
+            'target_year' => 2026,
+            'target_month' => 12,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::AcademyOps,
+            'amount' => 200,
+            'expense_date' => '2026-12-10',
+            'target_year' => 2027,
+            'target_month' => 1,
+        ]);
+
+        $december = app(DailyLedgerService::class)->forMonth(2026, 12);
+        $november = app(DailyLedgerService::class)->forMonth(2026, 11);
+        $january = app(DailyLedgerService::class)->forMonth(2027, 1);
+
+        $this->assertCount(33, $december);
+        $this->assertSame('expense_before', $december->first()['type']);
+        $this->assertSame('مصروفات مسجلة قبل بداية الشهر', $december->first()['label']);
+        $this->assertSame(500.0, $december->first()['expenses']);
+        $this->assertSame(-500.0, $december->first()['net']);
+        $this->assertSame('expense_after', $december->last()['type']);
+        $this->assertSame('مصروفات مسجلة بعد نهاية الشهر', $december->last()['label']);
+        $this->assertSame(300.0, $december->last()['expenses']);
+        $this->assertSame(800.0, $december->sum('expenses'));
+        $this->assertSame(0.0, $november->sum('expenses'));
+        $this->assertSame(200.0, $january->sum('expenses'));
+    }
+
     public function test_it_returns_only_the_days_of_the_selected_month(): void
     {
         $days = app(DailyLedgerService::class)->forMonth(2026, 2);

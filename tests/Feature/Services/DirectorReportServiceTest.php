@@ -196,6 +196,37 @@ class DirectorReportServiceTest extends TestCase
         );
     }
 
+    public function test_it_allocates_expenses_to_the_target_month(): void
+    {
+        Expense::create([
+            'category' => ExpenseCategory::Utilities,
+            'amount' => 500,
+            'expense_date' => '2026-11-30',
+            'target_year' => 2026,
+            'target_month' => 12,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::AcademyOps,
+            'amount' => 200,
+            'expense_date' => '2026-12-10',
+            'target_year' => 2027,
+            'target_month' => 1,
+        ]);
+
+        $december = app(DirectorReportService::class)->build(2026, 12, 2026, 11);
+        $january = app(DirectorReportService::class)->build(2027, 1, 2026, 12);
+
+        $this->assertSame(500.0, $december['currentMonth']['expenses']);
+        $this->assertSame(0.0, $december['monthComparison']['compare']['expenses']);
+        $this->assertSame(500.0, $december['expenseStructure']['total']);
+        $this->assertSame(ExpenseCategory::Utilities->value, $december['expenseStructure']['items'][0]['key']);
+        $this->assertSame(500.0, collect($december['yearlyTable']['rows'])->firstWhere('month', 12)['expenses']);
+
+        $this->assertSame(200.0, $january['currentMonth']['expenses']);
+        $this->assertSame(200.0, collect($january['yearlyTable']['rows'])->firstWhere('month', 1)['expenses']);
+    }
+
     private function seedFinancials(): void
     {
         $team = Team::create(['name' => 'فريق', 'is_active' => true]);

@@ -88,10 +88,13 @@ class ImportLegacyDataTest extends LegacyImportTestCase
         $this->assertSame('100.00', Revenue::query()->where('type', 'cafeteria')->sole()->amount);
         $this->assertSame(138.0, (float) Expense::query()->sum('amount'));
 
-        $this->assertSame(
-            ExpenseCategory::Private,
-            Expense::query()->where('description', 'Legacy inventory import: private captains')->sole()->category,
-        );
+        $privateExpense = Expense::query()
+            ->where('description', 'Legacy inventory import: private captains')
+            ->sole();
+
+        $this->assertSame(ExpenseCategory::Private, $privateExpense->category);
+        $this->assertSame(2026, $privateExpense->target_year);
+        $this->assertSame(7, $privateExpense->target_month);
         $this->assertSame(
             ExpenseCategory::Utilities,
             Expense::query()->where('description', 'Legacy inventory import: electricity')->sole()->category,
@@ -122,6 +125,8 @@ class ImportLegacyDataTest extends LegacyImportTestCase
         $this->assertSame('25.00', $expense->amount);
         $this->assertSame(ExpenseCategory::Utilities, $expense->category);
         $this->assertSame('2026-07-01', $expense->expense_date->toDateString());
+        $this->assertSame(2026, $expense->target_year);
+        $this->assertSame(7, $expense->target_month);
         $this->assertSame(163.0, (float) Expense::query()->sum('amount'));
     }
 

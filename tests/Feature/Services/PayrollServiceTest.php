@@ -164,6 +164,8 @@ class PayrollServiceTest extends TestCase
         $this->assertSame('7800.00', $expense->amount);
         $this->assertSame($payroll->id, $expense->payroll_id);
         $this->assertSame('2026-12-31', $expense->expense_date->toDateString());
+        $this->assertSame(2026, $expense->target_year);
+        $this->assertSame(12, $expense->target_month);
         $this->assertStringContainsString('رواتب ديسمبر 2026', $expense->description);
 
         $revenue = Revenue::first();

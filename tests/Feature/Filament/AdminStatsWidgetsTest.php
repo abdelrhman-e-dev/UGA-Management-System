@@ -207,6 +207,34 @@ class AdminStatsWidgetsTest extends TestCase
             ->assertSee(ExpenseCategory::Private->getLabel());
     }
 
+    public function test_widgets_allocate_expenses_to_the_target_month(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12), function (): void {
+            Expense::create([
+                'category' => ExpenseCategory::Utilities,
+                'amount' => 300,
+                'expense_date' => '2026-11-30',
+                'target_year' => 2026,
+                'target_month' => 12,
+            ]);
+
+            Expense::create([
+                'category' => ExpenseCategory::AcademyOps,
+                'amount' => 100,
+                'expense_date' => '2026-12-10',
+                'target_year' => 2027,
+                'target_month' => 1,
+            ]);
+
+            Livewire::test(FinanceStatsOverview::class)
+                ->assertSee('300.00 ج.م');
+
+            Livewire::test(ExpenseStructureChart::class)
+                ->assertSee(ExpenseCategory::Utilities->getLabel())
+                ->assertDontSee(ExpenseCategory::AcademyOps->getLabel());
+        });
+    }
+
     public function test_finance_stats_allocate_prepaid_income_to_the_current_month(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 15, 12), function (): void {

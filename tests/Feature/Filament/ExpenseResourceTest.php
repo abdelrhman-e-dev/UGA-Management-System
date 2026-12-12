@@ -49,6 +49,7 @@ class ExpenseResourceTest extends TestCase
         $this->get('/admin/expenses/create')
             ->assertOk()
             ->assertSee('النوع')
+            ->assertSee('شهر الاحتساب')
             ->assertDontSee('رواتب');
         $this->get("/admin/expenses/{$expense->id}/edit")
             ->assertOk()
@@ -83,6 +84,8 @@ class ExpenseResourceTest extends TestCase
             ->fillForm([
                 'amount' => 300,
                 'expense_date' => '2026-12-05',
+                'target_year' => 2026,
+                'target_month' => 12,
                 'staff_id' => $staff->id,
                 'description' => 'نصيب المدرب من حصة برايفيت',
             ])
@@ -93,6 +96,8 @@ class ExpenseResourceTest extends TestCase
 
         $this->assertSame(ExpenseCategory::Private, $expense->category);
         $this->assertSame('300.00', $expense->amount);
+        $this->assertSame(2026, $expense->target_year);
+        $this->assertSame(12, $expense->target_month);
         $this->assertSame($staff->id, $expense->staff_id);
     }
 }
