@@ -42,10 +42,16 @@
                 </thead>
                 <tbody class="divide-y divide-gray-200 dark:divide-white/10">
                     @foreach ($days as $day)
-                        <tr class="hover:bg-gray-50 dark:hover:bg-white/5">
-                            <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">{{ $day['day'] }}</td>
+                        <tr class="{{ $day['type'] === 'day' ? 'hover:bg-gray-50 dark:hover:bg-white/5' : 'bg-amber-50/70 dark:bg-amber-400/5' }}">
+                            <td class="px-4 py-2 font-medium text-gray-900 dark:text-white">
+                                {{ $day['type'] === 'day' ? $day['day'] : '—' }}
+                            </td>
                             <td class="px-4 py-2 text-gray-600 dark:text-gray-300">
-                                {{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}
+                                @if ($day['type'] === 'day')
+                                    {{ \Illuminate\Support\Carbon::parse($day['date'])->format('d/m/Y') }}
+                                @else
+                                    <span class="font-medium text-amber-700 dark:text-amber-300">{{ $day['label'] }}</span>
+                                @endif
                             </td>
                             <td class="px-4 py-2 text-green-600">{{ number_format($day['income'], 2) }} ج.م</td>
                             <td class="px-4 py-2 text-red-600">{{ number_format($day['expenses'], 2) }} ج.م</td>

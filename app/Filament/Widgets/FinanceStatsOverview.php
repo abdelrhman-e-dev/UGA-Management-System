@@ -7,7 +7,7 @@ use App\Enums\PayrollStatus;
 use App\Models\Expense;
 use App\Models\Payroll;
 use App\Models\Revenue;
-use App\Models\SubscriptionPayment;
+use App\Services\SubscriptionRevenueService;
 use App\Support\Months;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -25,9 +25,7 @@ class FinanceStatsOverview extends StatsOverviewWidget
         $start = now()->startOfMonth()->toDateString();
         $end = now()->endOfMonth()->toDateString();
 
-        $subscriptionIncome = (float) SubscriptionPayment::query()
-            ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+        $subscriptionIncome = app(SubscriptionRevenueService::class)->totalForMonth($year, $month);
 
         $otherIncome = (float) Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])

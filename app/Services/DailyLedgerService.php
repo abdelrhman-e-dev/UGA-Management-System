@@ -4,22 +4,19 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\Revenue;
-use App\Models\SubscriptionPayment;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 class DailyLedgerService
 {
+    public function __construct(private SubscriptionRevenueService $subscriptionRevenue) {}
+
     public function forMonth(int $year, int $month): Collection
     {
         $start = Carbon::create($year, $month, 1)->startOfDay();
         $end = $start->copy()->endOfMonth();
 
-        $subscriptionIncome = SubscriptionPayment::query()
-            ->whereBetween('paid_at', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw('DATE(paid_at) as date, SUM(amount) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date');
+        $subscriptionIncome = $this->subscriptionRevenue->forMonth($year, $month);
 
         $revenueIncome = Revenue::query()
             ->whereBetween('revenue_date', [$start->toDateString(), $end->toDateString()])
@@ -33,22 +30,56 @@ class DailyLedgerService
             ->groupBy('date')
             ->pluck('total', 'date');
 
-        return collect(range(1, $start->daysInMonth))
-            ->map(function (int $day) use ($start, $subscriptionIncome, $revenueIncome, $expenses): array {
-                $date = $start->copy()->day($day)->toDateString();
+        $rows = collect();
 
-                $income = (float) ($subscriptionIncome[$date] ?? 0)
-                    + (float) ($revenueIncome[$date] ?? 0);
+        if ($subscriptionIncome['before'] > 0) {
+            $rows->push($this->subscriptionRow(
+                'before',
+                'اشتراكات محصلة قبل بداية الشهر',
+                $subscriptionIncome['before'],
+            ));
+        }
 
-                $expense = (float) ($expenses[$date] ?? 0);
+        foreach (range(1, $start->daysInMonth) as $day) {
+            $date = $start->copy()->day($day)->toDateString();
 
-                return [
-                    'day' => $day,
-                    'date' => $date,
-                    'income' => $income,
-                    'expenses' => $expense,
-                    'net' => $income - $expense,
-                ];
-            });
+            $income = (float) ($subscriptionIncome['byDate'][$date] ?? 0)
+                + (float) ($revenueIncome[$date] ?? 0);
+
+            $expense = (float) ($expenses[$date] ?? 0);
+
+            $rows->push([
+                'type' => 'day',
+                'label' => null,
+                'day' => $day,
+                'date' => $date,
+                'income' => $income,
+                'expenses' => $expense,
+                'net' => $income - $expense,
+            ]);
+        }
+
+        if ($subscriptionIncome['after'] > 0) {
+            $rows->push($this->subscriptionRow(
+                'after',
+                'متأخرات محصلة بعد نهاية الشهر',
+                $subscriptionIncome['after'],
+            ));
+        }
+
+        return $rows;
+    }
+
+    private function subscriptionRow(string $type, string $label, float $amount): array
+    {
+        return [
+            'type' => $type,
+            'label' => $label,
+            'day' => null,
+            'date' => null,
+            'income' => $amount,
+            'expenses' => 0.0,
+            'net' => $amount,
+        ];
     }
 }

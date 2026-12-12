@@ -11,12 +11,13 @@ use App\Models\Player;
 use App\Models\Revenue;
 use App\Models\Staff;
 use App\Models\Subscription;
-use App\Models\SubscriptionPayment;
 use App\Support\Months;
 use Illuminate\Support\Carbon;
 
 class DirectorReportService
 {
+    public function __construct(private SubscriptionRevenueService $subscriptionRevenue) {}
+
     private array $summaryCache = [];
 
     private array $chartCache = [];
@@ -57,9 +58,7 @@ class DirectorReportService
 
         [$start, $end] = $this->monthBounds($year, $month);
 
-        $subscriptionIncome = (float) SubscriptionPayment::query()
-            ->whereBetween('paid_at', [$start, $end])
-            ->sum('amount');
+        $subscriptionIncome = $this->subscriptionRevenue->totalForMonth($year, $month);
 
         $otherIncome = (float) Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])
@@ -127,15 +126,8 @@ class DirectorReportService
         $start = $year.'-01-01';
         $end = $year.'-12-31 23:59:59';
 
-        $income = array_fill(1, 12, 0.0);
+        $income = $this->subscriptionRevenue->totalsForYear($year);
         $expenses = array_fill(1, 12, 0.0);
-
-        SubscriptionPayment::query()
-            ->whereBetween('paid_at', [$start, $end])
-            ->get(['paid_at', 'amount'])
-            ->each(function (SubscriptionPayment $payment) use (&$income): void {
-                $income[$payment->paid_at->month] += (float) $payment->amount;
-            });
 
         Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])

@@ -43,7 +43,8 @@ class PaymentsRelationManager extends RelationManager
                             ->label('تاريخ السداد')
                             ->required()
                             ->default(now())
-                            ->prefixIcon('heroicon-o-calendar'),
+                            ->prefixIcon('heroicon-o-calendar')
+                            ->helperText('تُحتسب الدفعة على شهر الاشتراك الحالي وليس على تاريخ السداد.'),
                         Forms\Components\Textarea::make('notes')
                             ->label('ملاحظات')
                             ->rows(3)

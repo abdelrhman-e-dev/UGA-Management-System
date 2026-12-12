@@ -4,7 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Models\Expense;
 use App\Models\Revenue;
-use App\Models\SubscriptionPayment;
+use App\Services\SubscriptionRevenueService;
 use App\Support\Months;
 use Filament\Widgets\ChartWidget;
 
@@ -28,15 +28,8 @@ class IncomeExpenseChart extends ChartWidget
         $start = $year.'-01-01';
         $end = $year.'-12-31 23:59:59';
 
-        $income = array_fill(1, 12, 0.0);
+        $income = app(SubscriptionRevenueService::class)->totalsForYear($year);
         $expenses = array_fill(1, 12, 0.0);
-
-        SubscriptionPayment::query()
-            ->whereBetween('paid_at', [$start, $end])
-            ->get(['paid_at', 'amount'])
-            ->each(function (SubscriptionPayment $payment) use (&$income): void {
-                $income[$payment->paid_at->month] += (float) $payment->amount;
-            });
 
         Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])

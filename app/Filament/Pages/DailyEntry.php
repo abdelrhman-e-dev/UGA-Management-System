@@ -51,7 +51,7 @@ class DailyEntry extends Page
             ->statePath('data')
             ->schema([
                 Forms\Components\Section::make('اختر الفترة')
-                    ->description('اختر السنة والشهر لعرض حركة السجل اليومي.')
+                    ->description('اختر السنة والشهر لعرض حركة السجل اليومي. تُحتسب اشتراكات الشهر حسب شهر الاشتراك، وتظهر الدفعات المقدمة قبل بداية الشهر والمتأخرات المحصلة بعد نهايته.')
                     ->icon('heroicon-o-calendar-days')
                     ->columns(2)
                     ->schema([
