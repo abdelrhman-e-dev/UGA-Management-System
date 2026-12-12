@@ -12,6 +12,13 @@ class EditSubscription extends EditRecord
 {
     protected static string $resource = SubscriptionResource::class;
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['team_id'] = $this->record->trainingGroup?->team_id;
+
+        return $data;
+    }
+
     protected function getHeaderActions(): array
     {
         return [

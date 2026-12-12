@@ -7,11 +7,13 @@ use App\Filament\Resources\SubscriptionResource\Pages;
 use App\Filament\Resources\SubscriptionResource\RelationManagers;
 use App\Models\Player;
 use App\Models\Subscription;
-use App\Models\TrainingGroup;
+use App\Models\Team;
 use App\Support\DeletionGuard;
 use App\Support\Months;
+use Closure;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Forms\Set;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -42,17 +44,57 @@ class SubscriptionResource extends Resource
         return $form
             ->schema([
                 Forms\Components\Section::make('بيانات الاشتراك')
-                    ->description('اختر اللاعب والمجموعة والشهر الخاص بالاشتراك.')
+                    ->description('اختر الفريق واللاعب والشهر الخاص بالاشتراك. تُجلب المجموعة وقيمة الاشتراك تلقائياً من اللاعب.')
                     ->icon('heroicon-o-banknotes')
                     ->columns(2)
                     ->schema([
-                        Forms\Components\Select::make('player_id')
-                            ->label('اللاعب')
-                            ->relationship('player', 'full_name')
+                        Forms\Components\Select::make('team_id')
+                            ->label('الفريق')
+                            ->options(Team::query()->orderBy('name')->pluck('name', 'id')->all())
                             ->searchable()
                             ->preload()
                             ->live()
                             ->required()
+                            ->dehydrated(false)
+                            ->afterStateUpdated(function (Set $set): void {
+                                $set('player_id', null);
+                                $set('training_group_id', null);
+                                $set('required_amount', 0);
+                            })
+                            ->prefixIcon('heroicon-o-users')
+                            ->helperText('يُستخدم لتصفية اللاعبين وعرض مجموعات الفريق.'),
+                        Forms\Components\Select::make('player_id')
+                            ->label('اللاعب')
+                            ->options(fn (Get $get): array => self::playerOptions($get('team_id')))
+                            ->searchable()
+                            ->preload()
+                            ->live()
+                            ->required()
+                            ->disabled(fn (Get $get): bool => blank($get('team_id')))
+                            ->placeholder(fn (Get $get): string => blank($get('team_id')) ? 'اختر الفريق أولًا' : 'اختر اللاعب')
+                            ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                if (blank($value)) {
+                                    return;
+                                }
+
+                                if (blank($get('team_id'))) {
+                                    $fail('اختر الفريق أولًا.');
+
+                                    return;
+                                }
+
+                                $player = Player::with('trainingGroup')->find($value);
+
+                                if (! $player?->trainingGroup) {
+                                    $fail('اللاعب المختار غير مرتبط بمجموعة تدريبية.');
+
+                                    return;
+                                }
+
+                                if ((int) $player->trainingGroup->team_id !== (int) $get('team_id')) {
+                                    $fail('اللاعب المختار لا يتبع الفريق المحدد.');
+                                }
+                            })
                             ->prefixIcon('heroicon-o-user')
                             ->afterStateUpdated(function (Set $set, ?string $state) {
                                 $player = $state ? Player::with('trainingGroup')->find($state) : null;
@@ -60,18 +102,7 @@ class SubscriptionResource extends Resource
                                 $set('training_group_id', $player?->training_group_id);
                                 $set('required_amount', $player?->trainingGroup?->default_fee ?? 0);
                             }),
-                        Forms\Components\Select::make('training_group_id')
-                            ->label('المجموعة')
-                            ->relationship('trainingGroup', 'name')
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->required()
-                            ->prefixIcon('heroicon-o-user-group')
-                            ->afterStateUpdated(fn (Set $set, ?string $state) => $set(
-                                'required_amount',
-                                $state ? (TrainingGroup::find($state)?->default_fee ?? 0) : 0,
-                            )),
+                        Forms\Components\Hidden::make('training_group_id'),
                         Forms\Components\TextInput::make('year')
                             ->label('السنة')
                             ->numeric()
@@ -107,6 +138,20 @@ class SubscriptionResource extends Resource
                             ->suffix('ج.م'),
                     ]),
             ]);
+    }
+
+    private static function playerOptions(mixed $teamId): array
+    {
+        if (blank($teamId)) {
+            return [];
+        }
+
+        return Player::query()
+            ->whereNotNull('training_group_id')
+            ->whereHas('trainingGroup', fn (Builder $query): Builder => $query->where('team_id', $teamId))
+            ->orderBy('full_name')
+            ->pluck('full_name', 'id')
+            ->all();
     }
 
     public static function getEloquentQuery(): Builder
