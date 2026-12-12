@@ -133,6 +133,8 @@ class PayrollService
                     'category' => ExpenseCategory::Salaries,
                     'amount' => $netTotal,
                     'expense_date' => $postingDate,
+                    'target_year' => $payroll->year,
+                    'target_month' => $payroll->month,
                     'description' => $this->postingDescription($payroll, 'رواتب'),
                 ],
             );

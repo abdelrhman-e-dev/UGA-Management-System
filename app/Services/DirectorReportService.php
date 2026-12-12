@@ -65,11 +65,11 @@ class DirectorReportService
             ->sum('amount');
 
         $expenses = (float) Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
+            ->forTargetMonth($year, $month)
             ->sum('amount');
 
         $salaryExpenses = (float) Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
+            ->forTargetMonth($year, $month)
             ->where('category', ExpenseCategory::Salaries->value)
             ->sum('amount');
 
@@ -137,10 +137,10 @@ class DirectorReportService
             });
 
         Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
-            ->get(['expense_date', 'amount'])
+            ->forTargetYear($year)
+            ->get(['target_year', 'target_month', 'expense_date', 'amount'])
             ->each(function (Expense $expense) use (&$expenses): void {
-                $expenses[$expense->expense_date->month] += (float) $expense->amount;
+                $expenses[$expense->resolvedTargetMonth()] += (float) $expense->amount;
             });
 
         $rows = [];
@@ -204,10 +204,8 @@ class DirectorReportService
 
     public function expenseStructure(int $year, int $month): array
     {
-        [$start, $end] = $this->monthBounds($year, $month);
-
         $expenses = Expense::query()
-            ->whereBetween('expense_date', [$start, $end])
+            ->forTargetMonth($year, $month)
             ->selectRaw('category, SUM(amount) as total')
             ->groupBy('category')
             ->pluck('total', 'category');

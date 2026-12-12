@@ -24,11 +24,31 @@ class DailyLedgerService
             ->groupBy('date')
             ->pluck('total', 'date');
 
-        $expenses = Expense::query()
-            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw('DATE(expense_date) as date, SUM(amount) as total')
-            ->groupBy('date')
-            ->pluck('total', 'date');
+        $expensesBefore = 0.0;
+        $expensesAfter = 0.0;
+        $expenses = [];
+
+        Expense::query()
+            ->forTargetMonth($year, $month)
+            ->get(['expense_date', 'amount'])
+            ->each(function (Expense $expense) use ($start, $end, &$expensesBefore, &$expensesAfter, &$expenses): void {
+                $amount = (float) $expense->amount;
+
+                if ($expense->expense_date->lt($start)) {
+                    $expensesBefore += $amount;
+
+                    return;
+                }
+
+                if ($expense->expense_date->gt($end)) {
+                    $expensesAfter += $amount;
+
+                    return;
+                }
+
+                $date = $expense->expense_date->toDateString();
+                $expenses[$date] = ($expenses[$date] ?? 0.0) + $amount;
+            });
 
         $rows = collect();
 
@@ -37,6 +57,14 @@ class DailyLedgerService
                 'before',
                 'اشتراكات محصلة قبل بداية الشهر',
                 $subscriptionIncome['before'],
+            ));
+        }
+
+        if ($expensesBefore > 0) {
+            $rows->push($this->expenseRow(
+                'expense_before',
+                'مصروفات مسجلة قبل بداية الشهر',
+                $expensesBefore,
             ));
         }
 
@@ -67,6 +95,14 @@ class DailyLedgerService
             ));
         }
 
+        if ($expensesAfter > 0) {
+            $rows->push($this->expenseRow(
+                'expense_after',
+                'مصروفات مسجلة بعد نهاية الشهر',
+                $expensesAfter,
+            ));
+        }
+
         return $rows;
     }
 
@@ -80,6 +116,19 @@ class DailyLedgerService
             'income' => $amount,
             'expenses' => 0.0,
             'net' => $amount,
+        ];
+    }
+
+    private function expenseRow(string $type, string $label, float $amount): array
+    {
+        return [
+            'type' => $type,
+            'label' => $label,
+            'day' => null,
+            'date' => null,
+            'income' => 0.0,
+            'expenses' => $amount,
+            'net' => -$amount,
         ];
     }
 }

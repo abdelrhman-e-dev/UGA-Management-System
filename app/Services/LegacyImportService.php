@@ -14,6 +14,7 @@ use App\Models\Revenue;
 use App\Models\Staff;
 use App\Models\Team;
 use App\Models\TrainingGroup;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 class LegacyImportService
@@ -592,6 +593,8 @@ class LegacyImportService
             return;
         }
 
+        $target = Carbon::parse($date);
+
         $expense = Expense::query()
             ->where('category', $category->value)
             ->whereDate('expense_date', $date)
@@ -604,6 +607,8 @@ class LegacyImportService
             $expense = new Expense([
                 'category' => $category,
                 'expense_date' => $date,
+                'target_year' => $target->year,
+                'target_month' => $target->month,
                 'description' => $description,
                 'payroll_id' => null,
                 'staff_id' => null,
@@ -611,7 +616,11 @@ class LegacyImportService
         }
 
         $created = ! $expense->exists;
-        $expense->fill(['amount' => $amount])->save();
+        $expense->fill([
+            'amount' => $amount,
+            'target_year' => $target->year,
+            'target_month' => $target->month,
+        ])->save();
 
         $report['counts']['expenses'][$created ? 'created' : 'updated']++;
     }
