@@ -257,10 +257,27 @@ class SubscriptionResource extends Resource
                 Tables\Filters\SelectFilter::make('month')
                     ->label('الشهر')
                     ->options(Months::options()),
-                Tables\Filters\SelectFilter::make('training_group_id')
-                    ->label('المجموعة')
-                    ->relationship('trainingGroup', 'name')
-                    ->searchable(),
+                Tables\Filters\SelectFilter::make('team_id')
+                    ->label('الفريق')
+                    ->options(fn () => Team::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['value'] ?? null,
+                        fn (Builder $query, $teamId): Builder => $query->whereHas(
+                            'trainingGroup',
+                            fn (Builder $query): Builder => $query->where('team_id', $teamId),
+                        ),
+                    )),
+                Tables\Filters\Filter::make('payment_date')
+                    ->label('تاريخ آخر سداد')
+                    ->form([
+                        Forms\Components\DatePicker::make('from')->label('من'),
+                        Forms\Components\DatePicker::make('until')->label('إلى'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when($data['from'] ?? null, fn (Builder $query, $date) => $query->whereDate('payment_date', '>=', $date))
+                            ->when($data['until'] ?? null, fn (Builder $query, $date) => $query->whereDate('payment_date', '<=', $date));
+                    }),
                 Tables\Filters\Filter::make('has_arrears')
                     ->label('عليه متأخرات')
                     ->query(fn (Builder $query) => $query->where('arrears_amount', '>', 0))

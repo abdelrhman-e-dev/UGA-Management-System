@@ -4,6 +4,7 @@
     </x-filament::section>
 
     @php($days = $this->getDays())
+    @php($showOtherIncome = $days->sum('other_income') > 0)
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
         <x-filament::section>
@@ -30,12 +31,17 @@
 
     <x-filament::section>
         <div class="overflow-x-auto">
-            <table class="w-full divide-y divide-gray-200 text-sm dark:divide-white/10">
+            <table class="w-full min-w-max divide-y divide-gray-200 text-sm dark:divide-white/10">
                 <thead class="bg-gray-50 dark:bg-white/5">
                     <tr>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اليوم</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">التاريخ</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">الدخل</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اشتراكات</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">برايفيت</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">الكافتيريا</th>
+                        @if ($showOtherIncome)
+                            <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">أخرى</th>
+                        @endif
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">المصروفات</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">صافي اليوم</th>
                     </tr>
@@ -53,7 +59,20 @@
                                     <span class="font-medium text-amber-700 dark:text-amber-300">{{ $day['label'] }}</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-2 text-green-600">{{ number_format($day['income'], 2) }} ج.م</td>
+                            <td class="px-4 py-2 {{ $day['subscription_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                {{ $day['subscription_income'] > 0 ? number_format($day['subscription_income'], 2).' ج.م' : '—' }}
+                            </td>
+                            <td class="px-4 py-2 {{ $day['private_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                {{ $day['private_income'] > 0 ? number_format($day['private_income'], 2).' ج.م' : '—' }}
+                            </td>
+                            <td class="px-4 py-2 {{ $day['cafeteria_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                {{ $day['cafeteria_income'] > 0 ? number_format($day['cafeteria_income'], 2).' ج.م' : '—' }}
+                            </td>
+                            @if ($showOtherIncome)
+                                <td class="px-4 py-2 {{ $day['other_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                    {{ $day['other_income'] > 0 ? number_format($day['other_income'], 2).' ج.م' : '—' }}
+                                </td>
+                            @endif
                             <td class="px-4 py-2 text-red-600">{{ number_format($day['expenses'], 2) }} ج.م</td>
                             <td class="px-4 py-2 font-semibold {{ $day['net'] < 0 ? 'text-red-600' : ($day['net'] > 0 ? 'text-green-600' : 'text-gray-500') }}">
                                 {{ number_format($day['net'], 2) }} ج.م
