@@ -76,6 +76,76 @@ class SubscriptionResourceTest extends TestCase
         $this->get("/admin/subscriptions/{$subscription->id}/edit")->assertOk()->assertSee('دفعة أولى');
     }
 
+    public function test_subscriptions_can_be_filtered_by_team_and_payment_date(): void
+    {
+        $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
+        $otherTeam = Team::create(['name' => 'فريق آخر', 'is_active' => true]);
+
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'مجموعة أ',
+            'default_fee' => 750,
+        ]);
+
+        $otherGroup = TrainingGroup::create([
+            'team_id' => $otherTeam->id,
+            'name' => 'مجموعة ب',
+            'default_fee' => 750,
+        ]);
+
+        $player = Player::create([
+            'full_name' => 'محمد أحمد',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        $otherPlayer = Player::create([
+            'full_name' => 'أحمد محمد',
+            'training_group_id' => $otherGroup->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 300,
+            'discount_amount' => 0,
+            'arrears_amount' => 450,
+            'payment_date' => '2026-07-10',
+        ]);
+
+        $otherSubscription = Subscription::create([
+            'player_id' => $otherPlayer->id,
+            'training_group_id' => $otherGroup->id,
+            'year' => 2026,
+            'month' => 8,
+            'required_amount' => 750,
+            'paid_amount' => 300,
+            'discount_amount' => 0,
+            'arrears_amount' => 450,
+            'payment_date' => '2026-08-10',
+        ]);
+
+        Livewire::test(ListSubscriptions::class)
+            ->assertTableFilterExists('team_id')
+            ->assertTableFilterExists('payment_date')
+            ->assertCanSeeTableRecords([$subscription, $otherSubscription])
+            ->filterTable('team_id', $team->id)
+            ->assertCanSeeTableRecords([$subscription])
+            ->assertCanNotSeeTableRecords([$otherSubscription]);
+
+        Livewire::test(ListSubscriptions::class)
+            ->filterTable('payment_date', [
+                'from' => '2026-07-01',
+                'until' => '2026-07-31',
+            ])
+            ->assertCanSeeTableRecords([$subscription])
+            ->assertCanNotSeeTableRecords([$otherSubscription]);
+    }
+
     public function test_creating_subscription_selects_a_team_player_and_group(): void
     {
         $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);

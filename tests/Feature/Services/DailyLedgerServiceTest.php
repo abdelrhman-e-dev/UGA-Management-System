@@ -79,6 +79,10 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertCount(31, $days);
 
         $day5 = $days->firstWhere('day', 5);
+        $this->assertSame(200.0, $day5['subscription_income']);
+        $this->assertSame(0.0, $day5['private_income']);
+        $this->assertSame(50.0, $day5['cafeteria_income']);
+        $this->assertSame(0.0, $day5['other_income']);
         $this->assertSame(250.0, $day5['income']);
         $this->assertSame(100.0, $day5['expenses']);
         $this->assertSame(150.0, $day5['net']);
@@ -87,6 +91,43 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertSame(0.0, $day6['income']);
         $this->assertSame(30.0, $day6['expenses']);
         $this->assertSame(-30.0, $day6['net']);
+    }
+
+    public function test_it_splits_income_by_revenue_type_per_day(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 200,
+            'paid_at' => '2026-12-05',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Private,
+            'amount' => 150,
+            'revenue_date' => '2026-12-05',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Cafeteria,
+            'amount' => 100,
+            'revenue_date' => '2026-12-05',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Other,
+            'amount' => 50,
+            'revenue_date' => '2026-12-05',
+        ]);
+
+        $day5 = app(DailyLedgerService::class)->forMonth(2026, 12)->firstWhere('day', 5);
+
+        $this->assertSame(200.0, $day5['subscription_income']);
+        $this->assertSame(150.0, $day5['private_income']);
+        $this->assertSame(100.0, $day5['cafeteria_income']);
+        $this->assertSame(50.0, $day5['other_income']);
+        $this->assertSame(500.0, $day5['income']);
     }
 
     public function test_it_allocates_expenses_to_the_target_month_regardless_of_payment_date(): void
@@ -120,16 +161,76 @@ class DailyLedgerServiceTest extends TestCase
         $january = app(DailyLedgerService::class)->forMonth(2027, 1);
 
         $this->assertCount(33, $december);
-        $this->assertSame('expense_before', $december->first()['type']);
+        $this->assertSame('before', $december->first()['type']);
         $this->assertSame('مصروفات مسجلة قبل بداية الشهر', $december->first()['label']);
         $this->assertSame(500.0, $december->first()['expenses']);
         $this->assertSame(-500.0, $december->first()['net']);
-        $this->assertSame('expense_after', $december->last()['type']);
+        $this->assertSame('after', $december->last()['type']);
         $this->assertSame('مصروفات مسجلة بعد نهاية الشهر', $december->last()['label']);
         $this->assertSame(300.0, $december->last()['expenses']);
         $this->assertSame(800.0, $december->sum('expenses'));
         $this->assertSame(0.0, $november->sum('expenses'));
         $this->assertSame(200.0, $january->sum('expenses'));
+    }
+
+    public function test_it_nets_pre_month_expenses_against_pre_month_subscription_income(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Utilities,
+            'amount' => 50,
+            'expense_date' => '2026-11-30',
+            'target_year' => 2026,
+            'target_month' => 12,
+        ]);
+
+        $december = app(DailyLedgerService::class)->forMonth(2026, 12);
+        $before = $december->first();
+
+        $this->assertCount(32, $december);
+        $this->assertSame('before', $before['type']);
+        $this->assertSame('اشتراكات ومصروفات قبل بداية الشهر', $before['label']);
+        $this->assertSame(600.0, $before['subscription_income']);
+        $this->assertSame(600.0, $before['income']);
+        $this->assertSame(50.0, $before['expenses']);
+        $this->assertSame(550.0, $before['net']);
+    }
+
+    public function test_it_nets_post_month_expenses_against_post_month_subscription_income(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Utilities,
+            'amount' => 30,
+            'expense_date' => '2027-01-05',
+            'target_year' => 2026,
+            'target_month' => 12,
+        ]);
+
+        $december = app(DailyLedgerService::class)->forMonth(2026, 12);
+        $after = $december->last();
+
+        $this->assertCount(32, $december);
+        $this->assertSame('after', $after['type']);
+        $this->assertSame('اشتراكات ومصروفات بعد نهاية الشهر', $after['label']);
+        $this->assertSame(300.0, $after['subscription_income']);
+        $this->assertSame(300.0, $after['income']);
+        $this->assertSame(30.0, $after['expenses']);
+        $this->assertSame(270.0, $after['net']);
     }
 
     public function test_it_returns_only_the_days_of_the_selected_month(): void
@@ -168,9 +269,13 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertCount(33, $days);
         $this->assertSame('before', $days->first()['type']);
         $this->assertSame('اشتراكات محصلة قبل بداية الشهر', $days->first()['label']);
+        $this->assertSame(600.0, $days->first()['subscription_income']);
+        $this->assertSame(0.0, $days->first()['private_income']);
+        $this->assertSame(0.0, $days->first()['cafeteria_income']);
         $this->assertSame(600.0, $days->first()['income']);
         $this->assertSame('after', $days->last()['type']);
         $this->assertSame('متأخرات محصلة بعد نهاية الشهر', $days->last()['label']);
+        $this->assertSame(300.0, $days->last()['subscription_income']);
         $this->assertSame(300.0, $days->last()['income']);
         $this->assertSame(100.0, $days->firstWhere('day', 5)['income']);
         $this->assertSame(1000.0, $days->sum('income'));
