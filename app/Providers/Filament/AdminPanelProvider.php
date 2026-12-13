@@ -30,6 +30,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('UGA')
+            ->favicon(asset(config('seo.icon')))
             ->brandLogo(fn () => view('components.brand'))
             ->brandLogoHeight('2.25rem')
             ->colors([
