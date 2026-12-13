@@ -1,6 +1,7 @@
 @extends('director.layout')
 
-@section('title', 'لوحة المدير')
+@section('title', 'لوحة المدير | UGA Management System')
+@section('description', 'تقرير المدير الشهري لأكاديمية UGA: الإيرادات والمصروفات والاشتراكات والمتأخرات.')
 
 @section('body')
     <div class="page">

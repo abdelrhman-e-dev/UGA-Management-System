@@ -1,6 +1,7 @@
 @extends('director.layout')
 
-@section('title', 'دخول بوابة المدير')
+@section('title', 'دخول بوابة المدير | UGA Management System')
+@section('description', 'تسجيل الدخول إلى بوابة المدير لمتابعة التقارير المالية والإدارية لأكاديمية UGA.')
 
 @section('body')
     <div class="login-page">
