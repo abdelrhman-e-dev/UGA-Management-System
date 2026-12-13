@@ -124,7 +124,8 @@ class PlayerResource extends Resource
                                     $fail('المجموعة المختارة لا تتبع الفريق المحدد.');
                                 }
                             })
-                            ->prefixIcon('heroicon-o-user-group'),
+                            ->prefixIcon('heroicon-o-user-group')
+                            ->helperText('سيتم إنشاء اشتراك الشهر الحالي غير محصل تلقائياً عند إسناد اللاعب للمجموعة.'),
                     ]),
             ]);
     }

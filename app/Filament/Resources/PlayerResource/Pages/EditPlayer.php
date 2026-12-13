@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PlayerResource\Pages;
 
 use App\Filament\Resources\PlayerResource;
+use App\Services\SubscriptionService;
 use App\Support\DeletionGuard;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
@@ -16,6 +17,15 @@ class EditPlayer extends EditRecord
         $data['team_id'] = $this->record->trainingGroup?->team_id;
 
         return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        if (! $this->record->wasChanged('training_group_id')) {
+            return;
+        }
+
+        app(SubscriptionService::class)->ensureCurrentMonthSubscription($this->record, updateUnpaid: true);
     }
 
     protected function getHeaderActions(): array
