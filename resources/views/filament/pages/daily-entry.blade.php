@@ -67,7 +67,7 @@
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">برايفيت</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">الكافتيريا</th>
                         @if ($showOtherIncome)
-                            <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">أخرى (سلف + برايفيت)</th>
+                            <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">أخرى</th>
                         @endif
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">المصروفات</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">صافي اليوم</th>

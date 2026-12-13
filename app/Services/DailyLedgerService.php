@@ -190,7 +190,7 @@ class DailyLedgerService
         if ($otherExpenses > 0) {
             $expenseRows[] = [
                 'key' => 'other',
-                'label' => 'أخرى',
+                'label' => 'أخرى (برايفيت، سلف)',
                 'amount' => $otherExpenses,
             ];
         }
