@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Models\TrainingGroup;
 use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class SubscriptionServiceTest extends TestCase
@@ -109,6 +110,115 @@ class SubscriptionServiceTest extends TestCase
         $this->assertSame('450.00', $subscription->paid_amount);
         $this->assertSame('300.00', $subscription->arrears_amount);
         $this->assertSame('2026-07-06', $subscription->payment_date->toDateString());
+    }
+
+    public function test_it_creates_an_uncollected_subscription_for_the_current_month(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $group = $this->makeGroup(750);
+        $player = $this->makePlayer($group);
+
+        $subscription = $this->service->ensureCurrentMonthSubscription($player);
+
+        $this->assertNotNull($subscription);
+        $this->assertTrue($subscription->wasRecentlyCreated);
+        $this->assertSame($player->id, $subscription->player_id);
+        $this->assertSame($group->id, $subscription->training_group_id);
+        $this->assertSame(2026, $subscription->year);
+        $this->assertSame(7, $subscription->month);
+        $this->assertSame('750.00', $subscription->required_amount);
+        $this->assertSame('0.00', $subscription->paid_amount);
+        $this->assertSame('0.00', $subscription->discount_amount);
+        $this->assertSame('750.00', $subscription->arrears_amount);
+        $this->assertNull($subscription->payment_date);
+        $this->assertDatabaseCount('subscriptions', 1);
+    }
+
+    public function test_it_does_not_duplicate_the_current_month_subscription(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $player = $this->makePlayer($this->makeGroup(750));
+
+        $first = $this->service->ensureCurrentMonthSubscription($player);
+        $second = $this->service->ensureCurrentMonthSubscription($player);
+
+        $this->assertSame($first?->id, $second?->id);
+        $this->assertFalse($second?->wasRecentlyCreated);
+        $this->assertDatabaseCount('subscriptions', 1);
+    }
+
+    public function test_it_updates_a_fully_unpaid_current_month_subscription_after_a_group_change(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $player = $this->makePlayer($this->makeGroup(750));
+        $original = $this->service->ensureCurrentMonthSubscription($player);
+
+        $newGroup = $this->makeGroup(900);
+        $player->update(['training_group_id' => $newGroup->id]);
+
+        $updated = $this->service->ensureCurrentMonthSubscription($player, updateUnpaid: true);
+
+        $this->assertSame($original?->id, $updated?->id);
+        $this->assertSame($newGroup->id, $updated?->training_group_id);
+        $this->assertSame('900.00', $updated?->required_amount);
+        $this->assertSame('900.00', $updated?->arrears_amount);
+        $this->assertDatabaseCount('subscriptions', 1);
+    }
+
+    public function test_it_preserves_a_partially_paid_subscription_after_a_group_change(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $originalGroup = $this->makeGroup(750);
+        $player = $this->makePlayer($originalGroup);
+        $subscription = $this->service->ensureCurrentMonthSubscription($player);
+
+        $this->service->recordPayment($subscription, ['amount' => 300, 'paid_at' => '2026-07-10']);
+
+        $newGroup = $this->makeGroup(900);
+        $player->update(['training_group_id' => $newGroup->id]);
+
+        $updated = $this->service->ensureCurrentMonthSubscription($player, updateUnpaid: true);
+
+        $this->assertSame($subscription?->id, $updated?->id);
+        $this->assertSame($originalGroup->id, $updated?->training_group_id);
+        $this->assertSame('750.00', $updated?->required_amount);
+        $this->assertSame('300.00', $updated?->paid_amount);
+        $this->assertSame('450.00', $updated?->arrears_amount);
+        $this->assertDatabaseCount('subscriptions', 1);
+    }
+
+    public function test_it_does_nothing_for_a_player_without_a_group(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $player = $this->makePlayer();
+
+        $this->assertNull($this->service->ensureCurrentMonthSubscription($player));
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    private function makeGroup(string|float|int $fee = 750): TrainingGroup
+    {
+        $team = Team::create(['name' => 'Team '.uniqid(), 'is_active' => true]);
+
+        return TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Group '.uniqid(),
+            'default_fee' => $fee,
+        ]);
+    }
+
+    private function makePlayer(?TrainingGroup $group = null): Player
+    {
+        return Player::create([
+            'full_name' => 'Player '.uniqid(),
+            'training_group_id' => $group?->id,
+            'status' => PlayerStatus::Active,
+        ]);
     }
 
     private function makeSubscription(string|float|int $required = 750, string|float|int $discount = 0): Subscription
