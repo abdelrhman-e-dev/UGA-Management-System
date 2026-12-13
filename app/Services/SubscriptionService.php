@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Player;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,58 @@ class SubscriptionService
             bcadd($this->normalize($paid), $this->normalize($discount), 2),
             2,
         );
+    }
+
+    public function ensureCurrentMonthSubscription(Player $player, bool $updateUnpaid = false): ?Subscription
+    {
+        if (blank($player->training_group_id)) {
+            return null;
+        }
+
+        $group = $player->trainingGroup()->first();
+
+        if (! $group) {
+            return null;
+        }
+
+        $required = $this->normalize($group->default_fee);
+        $now = now();
+
+        $subscription = Subscription::query()->firstOrCreate(
+            [
+                'player_id' => $player->id,
+                'year' => $now->year,
+                'month' => $now->month,
+            ],
+            [
+                'training_group_id' => $group->id,
+                'required_amount' => $required,
+                'paid_amount' => '0.00',
+                'discount_amount' => '0.00',
+                'arrears_amount' => $required,
+            ],
+        );
+
+        if ($subscription->wasRecentlyCreated || ! $updateUnpaid) {
+            return $subscription;
+        }
+
+        if (! $this->isFullyUnpaid($subscription)) {
+            return $subscription;
+        }
+
+        if ((int) $subscription->training_group_id === (int) $group->id
+            && $this->normalize($subscription->required_amount) === $required) {
+            return $subscription;
+        }
+
+        $subscription->update([
+            'training_group_id' => $group->id,
+            'required_amount' => $required,
+            'arrears_amount' => $this->calculateArrears($required, $subscription->paid_amount, $subscription->discount_amount),
+        ]);
+
+        return $subscription->refresh();
     }
 
     public function syncTotals(Subscription $subscription): Subscription
@@ -71,6 +124,13 @@ class SubscriptionService
 
             $this->syncTotals($subscription);
         });
+    }
+
+    private function isFullyUnpaid(Subscription $subscription): bool
+    {
+        return $this->normalize($subscription->paid_amount) === '0.00'
+            && $this->normalize($subscription->discount_amount) === '0.00'
+            && ! $subscription->payments()->exists();
     }
 
     private function normalize(string|float|int|null $value): string
