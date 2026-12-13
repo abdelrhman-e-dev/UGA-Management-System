@@ -280,4 +280,9 @@ class AdminStatsWidgetsTest extends TestCase
                 ->assertSee('900.00 ج.م');
         });
     }
+
+    public function test_admin_panel_uses_the_svg_logo_as_its_favicon(): void
+    {
+        $this->assertStringContainsString('images/logo.svg', Filament::getPanel('admin')->getFavicon());
+    }
 }

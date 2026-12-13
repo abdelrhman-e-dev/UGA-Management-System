@@ -41,6 +41,10 @@ class DirectorReportTest extends TestCase
             ->assertSee('الجدول السنوي 2026')
             ->assertSee('images/LOGO.png', false)
             ->assertSee('UGA')
+            ->assertSee('<title>لوحة المدير | UGA Management System</title>', false)
+            ->assertSee('name="description"', false)
+            ->assertSee('property="og:title"', false)
+            ->assertSee('images/logo.svg', false)
             ->assertSee('data-theme-option="system"', false);
     }
 
