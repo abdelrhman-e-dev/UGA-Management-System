@@ -4,6 +4,7 @@
     </x-filament::section>
 
     @php($days = $this->getDays())
+    @php($breakdown = $this->getBreakdown())
     @php($showOtherIncome = $days->sum('other_income') > 0)
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -25,6 +26,32 @@
             <div class="text-sm text-gray-500 dark:text-gray-400">صافي الشهر</div>
             <div class="mt-1 text-2xl font-bold {{ $days->sum('net') < 0 ? 'text-red-600' : 'text-green-600' }}">
                 {{ number_format($days->sum('net'), 2) }} ج.م
+            </div>
+        </x-filament::section>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <x-filament::section>
+            <div class="text-sm font-medium text-gray-500 dark:text-gray-400">تفصيل الدخل</div>
+            <div class="mt-3 space-y-2">
+                @foreach ($breakdown['income'] as $item)
+                    <div class="flex items-center justify-between gap-4 text-sm">
+                        <span class="text-gray-600 dark:text-gray-300">{{ $item['label'] }}</span>
+                        <span class="font-semibold text-green-600">{{ number_format($item['amount'], 2) }} ج.م</span>
+                    </div>
+                @endforeach
+            </div>
+        </x-filament::section>
+
+        <x-filament::section>
+            <div class="text-sm font-medium text-gray-500 dark:text-gray-400">تفصيل المصروفات</div>
+            <div class="mt-3 space-y-2">
+                @foreach ($breakdown['expenses'] as $item)
+                    <div class="flex items-center justify-between gap-4 text-sm">
+                        <span class="text-gray-600 dark:text-gray-300">{{ $item['label'] }}</span>
+                        <span class="font-semibold text-red-600">{{ number_format($item['amount'], 2) }} ج.م</span>
+                    </div>
+                @endforeach
             </div>
         </x-filament::section>
     </div>

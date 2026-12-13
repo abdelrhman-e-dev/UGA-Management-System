@@ -37,6 +37,8 @@ class DailyEntry extends Page
 
     private ?Collection $days = null;
 
+    private ?array $breakdown = null;
+
     public function mount(): void
     {
         $this->form->fill([
@@ -85,9 +87,22 @@ class DailyEntry extends Page
         return $this->days = app(DailyLedgerService::class)->forMonth($year, $month);
     }
 
+    public function getBreakdown(): array
+    {
+        if ($this->breakdown !== null) {
+            return $this->breakdown;
+        }
+
+        $year = (int) ($this->data['year'] ?? now()->year);
+        $month = (int) ($this->data['month'] ?? now()->month);
+
+        return $this->breakdown = app(DailyLedgerService::class)->breakdown($year, $month);
+    }
+
     public function refreshDays(): void
     {
         $this->days = null;
+        $this->breakdown = null;
     }
 
     protected function getHeaderActions(): array

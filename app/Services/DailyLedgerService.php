@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ExpenseCategory;
 use App\Enums\RevenueType;
 use App\Models\Expense;
 use App\Models\Revenue;
@@ -108,6 +109,96 @@ class DailyLedgerService
         }
 
         return $rows;
+    }
+
+    public function breakdown(int $year, int $month): array
+    {
+        $start = Carbon::create($year, $month, 1)->startOfDay();
+        $end = $start->copy()->endOfMonth();
+
+        $subscriptionIncome = $this->subscriptionRevenue->forMonth($year, $month);
+
+        $revenueTotals = Revenue::query()
+            ->whereBetween('revenue_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['type', 'amount'])
+            ->groupBy(fn (Revenue $revenue) => $revenue->type->value)
+            ->map(fn (Collection $revenues) => (float) $revenues->sum('amount'));
+
+        $incomeRows = [
+            [
+                'key' => 'subscriptions',
+                'label' => 'اشتراكات',
+                'amount' => (float) $subscriptionIncome['total'],
+            ],
+            [
+                'key' => 'private',
+                'label' => 'حصص فردية (برايفيت)',
+                'amount' => (float) $revenueTotals->get(RevenueType::Private->value, 0.0),
+            ],
+            [
+                'key' => 'cafeteria',
+                'label' => 'مبيعات الكافتيريا',
+                'amount' => (float) $revenueTotals->get(RevenueType::Cafeteria->value, 0.0),
+            ],
+        ];
+
+        $otherIncome = (float) $revenueTotals->get(RevenueType::Other->value, 0.0);
+
+        if ($otherIncome > 0) {
+            $incomeRows[] = [
+                'key' => 'other',
+                'label' => 'أخرى',
+                'amount' => $otherIncome,
+            ];
+        }
+
+        $expenseTotals = Expense::query()
+            ->forTargetMonth($year, $month)
+            ->get(['category', 'amount'])
+            ->groupBy(fn (Expense $expense) => $expense->category->value)
+            ->map(fn (Collection $expenses) => (float) $expenses->sum('amount'));
+
+        $expenseRows = [
+            [
+                'key' => ExpenseCategory::AcademyOps->value,
+                'label' => ExpenseCategory::AcademyOps->getLabel(),
+                'amount' => (float) $expenseTotals->get(ExpenseCategory::AcademyOps->value, 0.0),
+            ],
+            [
+                'key' => ExpenseCategory::Cafeteria->value,
+                'label' => ExpenseCategory::Cafeteria->getLabel(),
+                'amount' => (float) $expenseTotals->get(ExpenseCategory::Cafeteria->value, 0.0),
+            ],
+            [
+                'key' => ExpenseCategory::Utilities->value,
+                'label' => 'تكاليف ثابتة (إيجار ومياه وكهرباء)',
+                'amount' => (float) $expenseTotals->get(ExpenseCategory::Utilities->value, 0.0),
+            ],
+            [
+                'key' => ExpenseCategory::Salaries->value,
+                'label' => ExpenseCategory::Salaries->getLabel(),
+                'amount' => (float) $expenseTotals->get(ExpenseCategory::Salaries->value, 0.0),
+            ],
+        ];
+
+        $otherExpenses = (float) $expenseTotals->only([
+            ExpenseCategory::Private->value,
+            ExpenseCategory::Advances->value,
+            ExpenseCategory::Other->value,
+        ])->sum();
+
+        if ($otherExpenses > 0) {
+            $expenseRows[] = [
+                'key' => 'other',
+                'label' => 'أخرى',
+                'amount' => $otherExpenses,
+            ];
+        }
+
+        return [
+            'income' => $incomeRows,
+            'expenses' => $expenseRows,
+        ];
     }
 
     private function periodRow(
