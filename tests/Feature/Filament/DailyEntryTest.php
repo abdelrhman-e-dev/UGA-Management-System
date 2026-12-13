@@ -38,9 +38,12 @@ class DailyEntryTest extends TestCase
             ->assertSee('صافي الشهر')
             ->assertSee('إضافة إيراد')
             ->assertSee('إضافة مصروف')
+            ->assertSee('تفصيل الدخل')
+            ->assertSee('تفصيل المصروفات')
             ->assertSee('اشتراكات')
             ->assertSee('برايفيت')
             ->assertSee('الكافتيريا')
+            ->assertSee('رواتب')
             ->assertSee('صافي اليوم');
     }
 

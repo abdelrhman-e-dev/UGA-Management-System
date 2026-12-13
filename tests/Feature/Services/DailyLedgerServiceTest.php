@@ -130,6 +130,82 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertSame(500.0, $day5['income']);
     }
 
+    public function test_it_builds_income_and_expense_breakdowns(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Private,
+            'amount' => 150,
+            'revenue_date' => '2026-12-05',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Cafeteria,
+            'amount' => 100,
+            'revenue_date' => '2026-12-06',
+        ]);
+
+        Revenue::create([
+            'type' => RevenueType::Other,
+            'amount' => 50,
+            'revenue_date' => '2026-12-07',
+        ]);
+
+        foreach ([
+            ExpenseCategory::AcademyOps->value => 100,
+            ExpenseCategory::Cafeteria->value => 80,
+            ExpenseCategory::Utilities->value => 60,
+            ExpenseCategory::Salaries->value => 200,
+            ExpenseCategory::Private->value => 40,
+            ExpenseCategory::Advances->value => 20,
+            ExpenseCategory::Other->value => 10,
+        ] as $category => $amount) {
+            Expense::create([
+                'category' => $category,
+                'amount' => $amount,
+                'expense_date' => '2026-12-10',
+                'target_year' => 2026,
+                'target_month' => 12,
+            ]);
+        }
+
+        $breakdown = app(DailyLedgerService::class)->breakdown(2026, 12);
+
+        $this->assertSame([
+            ['key' => 'subscriptions', 'label' => 'اشتراكات', 'amount' => 600.0],
+            ['key' => 'private', 'label' => 'حصص فردية (برايفيت)', 'amount' => 150.0],
+            ['key' => 'cafeteria', 'label' => 'مبيعات الكافتيريا', 'amount' => 100.0],
+            ['key' => 'other', 'label' => 'أخرى', 'amount' => 50.0],
+        ], $breakdown['income']);
+
+        $this->assertSame([
+            ['key' => 'academy_ops', 'label' => ExpenseCategory::AcademyOps->getLabel(), 'amount' => 100.0],
+            ['key' => 'cafeteria', 'label' => ExpenseCategory::Cafeteria->getLabel(), 'amount' => 80.0],
+            ['key' => 'utilities', 'label' => 'تكاليف ثابتة (إيجار ومياه وكهرباء)', 'amount' => 60.0],
+            ['key' => 'salaries', 'label' => ExpenseCategory::Salaries->getLabel(), 'amount' => 200.0],
+            ['key' => 'other', 'label' => 'أخرى', 'amount' => 70.0],
+        ], $breakdown['expenses']);
+    }
+
+    public function test_it_always_includes_a_salary_row_in_the_expense_breakdown(): void
+    {
+        $breakdown = app(DailyLedgerService::class)->breakdown(2026, 12);
+
+        $this->assertCount(3, $breakdown['income']);
+        $this->assertCount(4, $breakdown['expenses']);
+        $this->assertSame(
+            0.0,
+            collect($breakdown['expenses'])->firstWhere('key', ExpenseCategory::Salaries->value)['amount'],
+        );
+    }
+
     public function test_it_allocates_expenses_to_the_target_month_regardless_of_payment_date(): void
     {
         Expense::create([
