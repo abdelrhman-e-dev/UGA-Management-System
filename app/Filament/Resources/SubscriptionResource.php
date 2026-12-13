@@ -253,10 +253,20 @@ class SubscriptionResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('year')
                     ->label('السنة')
-                    ->options(fn () => Subscription::query()->distinct()->orderByDesc('year')->pluck('year', 'year')->all()),
+                    ->options(fn (): array => Subscription::query()
+                        ->distinct()
+                        ->orderByDesc('year')
+                        ->pluck('year')
+                        ->push(now()->year)
+                        ->unique()
+                        ->sortDesc()
+                        ->mapWithKeys(fn (int|string $year): array => [(int) $year => (string) $year])
+                        ->all())
+                    ->default(now()->year),
                 Tables\Filters\SelectFilter::make('month')
                     ->label('الشهر')
-                    ->options(Months::options()),
+                    ->options(Months::options())
+                    ->default(now()->month),
                 Tables\Filters\SelectFilter::make('team_id')
                     ->label('الفريق')
                     ->options(fn () => Team::query()->orderBy('name')->pluck('name', 'id')->all())

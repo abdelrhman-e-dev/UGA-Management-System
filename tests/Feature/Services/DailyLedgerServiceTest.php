@@ -190,7 +190,7 @@ class DailyLedgerServiceTest extends TestCase
             ['key' => 'cafeteria', 'label' => ExpenseCategory::Cafeteria->getLabel(), 'amount' => 80.0],
             ['key' => 'utilities', 'label' => 'تكاليف ثابتة (إيجار ومياه وكهرباء)', 'amount' => 60.0],
             ['key' => 'salaries', 'label' => ExpenseCategory::Salaries->getLabel(), 'amount' => 200.0],
-            ['key' => 'other', 'label' => 'أخرى', 'amount' => 70.0],
+            ['key' => 'other', 'label' => 'أخرى (برايفيت، سلف)', 'amount' => 70.0],
         ], $breakdown['expenses']);
     }
 

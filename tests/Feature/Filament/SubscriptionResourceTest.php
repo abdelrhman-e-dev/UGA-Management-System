@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\SubscriptionService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -26,6 +27,8 @@ class SubscriptionResourceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
@@ -76,6 +79,24 @@ class SubscriptionResourceTest extends TestCase
         $this->get("/admin/subscriptions/{$subscription->id}/edit")->assertOk()->assertSee('دفعة أولى');
     }
 
+    public function test_subscriptions_default_to_the_current_month(): void
+    {
+        $team = Team::create(['name' => 'Default Month Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Default Month Group',
+            'default_fee' => 750,
+        ]);
+
+        $current = $this->createSubscriptionForMonth($group, 2026, 7, 'Current Month Player');
+        $previous = $this->createSubscriptionForMonth($group, 2026, 6, 'Previous Month Player');
+        $next = $this->createSubscriptionForMonth($group, 2026, 8, 'Next Month Player');
+
+        Livewire::test(ListSubscriptions::class)
+            ->assertCanSeeTableRecords([$current])
+            ->assertCanNotSeeTableRecords([$previous, $next]);
+    }
+
     public function test_subscriptions_can_be_filtered_by_team_and_payment_date(): void
     {
         $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
@@ -121,12 +142,12 @@ class SubscriptionResourceTest extends TestCase
             'player_id' => $otherPlayer->id,
             'training_group_id' => $otherGroup->id,
             'year' => 2026,
-            'month' => 8,
+            'month' => 7,
             'required_amount' => 750,
             'paid_amount' => 300,
             'discount_amount' => 0,
             'arrears_amount' => 450,
-            'payment_date' => '2026-08-10',
+            'payment_date' => '2026-07-20',
         ]);
 
         Livewire::test(ListSubscriptions::class)
@@ -407,5 +428,25 @@ class SubscriptionResourceTest extends TestCase
 
         $this->assertDatabaseMissing('subscriptions', ['id' => $subscription->id]);
         $this->assertDatabaseMissing('subscription_payments', ['id' => $payment->id]);
+    }
+
+    private function createSubscriptionForMonth(TrainingGroup $group, int $year, int $month, string $playerName): Subscription
+    {
+        $player = Player::create([
+            'full_name' => $playerName,
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        return Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => $year,
+            'month' => $month,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+        ]);
     }
 }
