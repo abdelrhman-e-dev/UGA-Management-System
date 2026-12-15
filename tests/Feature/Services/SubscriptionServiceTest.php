@@ -201,6 +201,16 @@ class SubscriptionServiceTest extends TestCase
         $this->assertDatabaseCount('subscriptions', 0);
     }
 
+    public function test_it_does_nothing_for_an_expired_player(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $player = $this->makePlayer($this->makeGroup(750), PlayerStatus::Expired);
+
+        $this->assertNull($this->service->ensureCurrentMonthSubscription($player));
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
     private function makeGroup(string|float|int $fee = 750): TrainingGroup
     {
         $team = Team::create(['name' => 'Team '.uniqid(), 'is_active' => true]);
@@ -212,12 +222,12 @@ class SubscriptionServiceTest extends TestCase
         ]);
     }
 
-    private function makePlayer(?TrainingGroup $group = null): Player
+    private function makePlayer(?TrainingGroup $group = null, PlayerStatus $status = PlayerStatus::Active): Player
     {
         return Player::create([
             'full_name' => 'Player '.uniqid(),
             'training_group_id' => $group?->id,
-            'status' => PlayerStatus::Active,
+            'status' => $status,
         ]);
     }
 

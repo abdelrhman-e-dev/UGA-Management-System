@@ -430,12 +430,36 @@ class SubscriptionResourceTest extends TestCase
         $this->assertDatabaseMissing('subscription_payments', ['id' => $payment->id]);
     }
 
-    private function createSubscriptionForMonth(TrainingGroup $group, int $year, int $month, string $playerName): Subscription
+    public function test_outstanding_arrears_exclude_expired_players(): void
     {
+        $team = Team::create(['name' => 'Outstanding Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Outstanding Group',
+            'default_fee' => 750,
+        ]);
+
+        $active = $this->createSubscriptionForMonth($group, 2026, 7, 'Active Player', PlayerStatus::Active);
+        $suspended = $this->createSubscriptionForMonth($group, 2026, 7, 'Suspended Player', PlayerStatus::Suspended);
+        $expired = $this->createSubscriptionForMonth($group, 2026, 7, 'Expired Player', PlayerStatus::Expired);
+
+        Livewire::test(ListSubscriptions::class)
+            ->filterTable('has_arrears', true)
+            ->assertCanSeeTableRecords([$active, $suspended])
+            ->assertCanNotSeeTableRecords([$expired]);
+    }
+
+    private function createSubscriptionForMonth(
+        TrainingGroup $group,
+        int $year,
+        int $month,
+        string $playerName,
+        PlayerStatus $status = PlayerStatus::Active,
+    ): Subscription {
         $player = Player::create([
             'full_name' => $playerName,
             'training_group_id' => $group->id,
-            'status' => PlayerStatus::Active,
+            'status' => $status,
         ]);
 
         return Subscription::create([

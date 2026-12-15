@@ -174,6 +174,33 @@ class PlayerResourceTest extends TestCase
         $this->assertSame('500.00', $subscription->arrears_amount);
     }
 
+    public function test_creating_an_expired_player_does_not_create_a_subscription(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $team = Team::create(['name' => 'Expired Subscription Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Expired Subscription Group',
+            'default_fee' => 500,
+        ]);
+
+        Livewire::test(CreatePlayer::class)
+            ->fillForm([
+                'full_name' => 'Expired Subscription Player',
+                'guardian_phone' => '01100000000',
+                'team_id' => $team->id,
+                'training_group_id' => $group->id,
+                'status' => PlayerStatus::Expired->value,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $player = Player::query()->where('full_name', 'Expired Subscription Player')->sole();
+
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $player->id]);
+    }
+
     public function test_assigning_a_group_to_an_existing_player_creates_the_subscription(): void
     {
         $this->travelTo(Carbon::create(2026, 7, 15, 12));
