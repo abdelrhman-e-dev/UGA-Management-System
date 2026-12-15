@@ -227,6 +227,40 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(200.0, collect($january['yearlyTable']['rows'])->firstWhere('month', 1)['expenses']);
     }
 
+    public function test_overdue_subscription_count_only_includes_active_players(): void
+    {
+        $team = Team::create(['name' => 'Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Group',
+            'default_fee' => 1000,
+        ]);
+
+        foreach ([PlayerStatus::Active, PlayerStatus::Suspended, PlayerStatus::Expired] as $index => $status) {
+            $player = Player::create([
+                'full_name' => 'Player '.$index,
+                'guardian_phone' => '0110000000'.$index,
+                'training_group_id' => $group->id,
+                'status' => $status,
+            ]);
+
+            Subscription::create([
+                'player_id' => $player->id,
+                'training_group_id' => $group->id,
+                'year' => 2026,
+                'month' => 7,
+                'required_amount' => 1000,
+                'paid_amount' => 0,
+                'discount_amount' => 0,
+                'arrears_amount' => 1000,
+            ]);
+        }
+
+        $report = app(DirectorReportService::class)->build(2026, 7, 2026, 6);
+
+        $this->assertSame(1, $report['arrears']['unpaidCount']);
+    }
+
     private function seedFinancials(): void
     {
         $team = Team::create(['name' => 'فريق', 'is_active' => true]);

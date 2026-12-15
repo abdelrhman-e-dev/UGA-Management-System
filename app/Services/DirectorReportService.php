@@ -244,6 +244,7 @@ class DirectorReportService
             ->where('year', $year)
             ->where('month', $month)
             ->where('arrears_amount', '>', 0)
+            ->whereHas('player', fn ($query) => $query->where('status', PlayerStatus::Active->value))
             ->count();
 
         return [

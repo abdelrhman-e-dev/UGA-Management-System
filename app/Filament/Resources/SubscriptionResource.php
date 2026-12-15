@@ -295,7 +295,7 @@ class SubscriptionResource extends Resource
                         ->where('arrears_amount', '>', 0)
                         ->whereHas(
                             'player',
-                            fn (Builder $query): Builder => $query->where('status', '!=', PlayerStatus::Expired->value),
+                            fn (Builder $query): Builder => $query->where('status', PlayerStatus::Active->value),
                         ))
                     ->toggle(),
             ])

@@ -30,10 +30,10 @@ class AcademyStatsOverview extends StatsOverviewWidget
         $collected = (float) (clone $subscriptions)->sum('paid_amount');
         $arrears = (float) (clone $subscriptions)->sum('arrears_amount');
 
-        $totalPlayers = Player::count();
         $activePlayers = Player::query()
             ->where('status', PlayerStatus::Active->value)
             ->count();
+        $totalPlayers = $activePlayers;
 
         $totalStaff = Staff::count();
         $activeStaff = Staff::query()

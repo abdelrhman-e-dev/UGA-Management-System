@@ -430,7 +430,7 @@ class SubscriptionResourceTest extends TestCase
         $this->assertDatabaseMissing('subscription_payments', ['id' => $payment->id]);
     }
 
-    public function test_outstanding_arrears_exclude_expired_players(): void
+    public function test_outstanding_arrears_only_include_active_players(): void
     {
         $team = Team::create(['name' => 'Outstanding Team', 'is_active' => true]);
         $group = TrainingGroup::create([
@@ -445,8 +445,8 @@ class SubscriptionResourceTest extends TestCase
 
         Livewire::test(ListSubscriptions::class)
             ->filterTable('has_arrears', true)
-            ->assertCanSeeTableRecords([$active, $suspended])
-            ->assertCanNotSeeTableRecords([$expired]);
+            ->assertCanSeeTableRecords([$active])
+            ->assertCanNotSeeTableRecords([$suspended, $expired]);
     }
 
     private function createSubscriptionForMonth(

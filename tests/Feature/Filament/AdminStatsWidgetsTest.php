@@ -63,10 +63,17 @@ class AdminStatsWidgetsTest extends TestCase
         ]);
 
         Player::create([
-            'full_name' => 'لاعب موقوف',
+            'full_name' => 'اللاعب الموقوف',
             'guardian_phone' => '01100000001',
             'training_group_id' => $group->id,
             'status' => PlayerStatus::Suspended,
+        ]);
+
+        Player::create([
+            'full_name' => 'اللاعب المنتهي',
+            'guardian_phone' => '01100000002',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Expired,
         ]);
 
         $subscription = Subscription::create([
@@ -127,6 +134,7 @@ class AdminStatsWidgetsTest extends TestCase
 
         Livewire::test(AcademyStatsOverview::class)
             ->assertSee('اللاعبون النشطون')
+            ->assertSee('من إجمالي 1 لاعب')
             ->assertSee('1,000.00 ج.م')
             ->assertSee('600.00 ج.م')
             ->assertSee('300.00 ج.م')
