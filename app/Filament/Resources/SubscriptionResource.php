@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources;
 
-use App\Enums\PlayerStatus;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\SubscriptionResource\Pages;
 use App\Filament\Resources\SubscriptionResource\RelationManagers;
@@ -292,11 +291,8 @@ class SubscriptionResource extends Resource
                 Tables\Filters\Filter::make('has_arrears')
                     ->label('عليه متأخرات')
                     ->query(fn (Builder $query) => $query
-                        ->where('arrears_amount', '>', 0)
-                        ->whereHas(
-                            'player',
-                            fn (Builder $query): Builder => $query->where('status', PlayerStatus::Active->value),
-                        ))
+                        ->forActivePlayers()
+                        ->where('arrears_amount', '>', 0))
                     ->toggle(),
             ])
             ->filtersFormColumns(2)
