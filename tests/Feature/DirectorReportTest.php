@@ -37,6 +37,8 @@ class DirectorReportTest extends TestCase
             ->assertSee('مصادر الإيرادات')
             ->assertSee('هيكل المصروفات ونسبة الرواتب')
             ->assertSee('المتأخرات ونسبة التحصيل')
+            ->assertSee('اشتراكات اللاعبين النشطين فقط')
+            ->assertSee('اللاعبون النشطون فقط')
             ->assertSee('ملخص الرواتب')
             ->assertSee('الجدول السنوي 2026')
             ->assertSee('images/LOGO.png', false)

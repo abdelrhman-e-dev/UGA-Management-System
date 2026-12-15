@@ -236,29 +236,73 @@ class DirectorReportServiceTest extends TestCase
             'default_fee' => 1000,
         ]);
 
-        foreach ([PlayerStatus::Active, PlayerStatus::Suspended, PlayerStatus::Expired] as $index => $status) {
+        $figures = [
+            PlayerStatus::Active->value => ['required' => 1000, 'paid' => 600, 'discount' => 100, 'arrears' => 300],
+            PlayerStatus::Suspended->value => ['required' => 500, 'paid' => 200, 'discount' => 0, 'arrears' => 300],
+            PlayerStatus::Expired->value => ['required' => 400, 'paid' => 100, 'discount' => 0, 'arrears' => 300],
+        ];
+
+        foreach ($figures as $status => $amounts) {
             $player = Player::create([
-                'full_name' => 'Player '.$index,
-                'guardian_phone' => '0110000000'.$index,
+                'full_name' => 'Player '.$status,
+                'guardian_phone' => '01100000'.$status,
                 'training_group_id' => $group->id,
                 'status' => $status,
             ]);
 
-            Subscription::create([
+            $subscription = Subscription::create([
                 'player_id' => $player->id,
                 'training_group_id' => $group->id,
                 'year' => 2026,
                 'month' => 7,
-                'required_amount' => 1000,
-                'paid_amount' => 0,
-                'discount_amount' => 0,
-                'arrears_amount' => 1000,
+                'required_amount' => $amounts['required'],
+                'paid_amount' => $amounts['paid'],
+                'discount_amount' => $amounts['discount'],
+                'arrears_amount' => $amounts['arrears'],
+            ]);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => $amounts['paid'],
+                'paid_at' => '2026-07-10',
             ]);
         }
 
         $report = app(DirectorReportService::class)->build(2026, 7, 2026, 6);
+        $july = collect($report['yearlyTable']['rows'])->firstWhere('month', 7);
 
         $this->assertSame(1, $report['arrears']['unpaidCount']);
+        $this->assertSame(1, $report['currentMonth']['subscriptionCount']);
+        $this->assertSame(1000.0, $report['currentMonth']['required']);
+        $this->assertSame(600.0, $report['currentMonth']['collected']);
+        $this->assertSame(100.0, $report['currentMonth']['discount']);
+        $this->assertSame(300.0, $report['currentMonth']['arrears']);
+        $this->assertSame(70.0, $report['currentMonth']['collectionRate']);
+        $this->assertSame(600.0, $report['currentMonth']['subscriptionIncome']);
+        $this->assertSame(600.0, $report['currentMonth']['income']);
+        $this->assertSame(600.0, $report['currentMonth']['net']);
+
+        $this->assertSame(1, $report['arrears']['subscriptionCount']);
+        $this->assertSame(1000.0, $report['arrears']['required']);
+        $this->assertSame(600.0, $report['arrears']['collected']);
+        $this->assertSame(100.0, $report['arrears']['discount']);
+        $this->assertSame(300.0, $report['arrears']['arrears']);
+
+        $this->assertSame(600.0, $july['income']);
+        $this->assertSame(1000.0, $july['required']);
+        $this->assertSame(600.0, $july['collected']);
+        $this->assertSame(100.0, $july['discount']);
+        $this->assertSame(300.0, $july['arrears']);
+
+        $this->assertSame(600.0, $report['yearlyTable']['totals']['income']);
+        $this->assertSame(1000.0, $report['yearlyTable']['totals']['required']);
+        $this->assertSame(600.0, $report['yearlyTable']['totals']['collected']);
+        $this->assertSame(100.0, $report['yearlyTable']['totals']['discount']);
+        $this->assertSame(300.0, $report['yearlyTable']['totals']['arrears']);
+
+        $this->assertSame([
+            ['key' => 'subscriptions', 'label' => 'اشتراكات', 'amount' => 600.0, 'percent' => 100.0],
+        ], $report['incomeSources']);
     }
 
     private function seedFinancials(): void

@@ -98,23 +98,43 @@ class SubscriptionRevenueServiceTest extends TestCase
         $this->assertSame(500.0, $service->totalsForYear(2027)[1]);
     }
 
-    private function createSubscription(int $year, int $month, float $required): Subscription
+    public function test_it_can_limit_totals_to_active_players(): void
+    {
+        foreach ([PlayerStatus::Active, PlayerStatus::Suspended, PlayerStatus::Expired] as $status) {
+            $subscription = $this->createSubscription(2026, 12, 1000, $status);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => 100,
+                'paid_at' => '2026-12-05',
+            ]);
+        }
+
+        $service = app(SubscriptionRevenueService::class);
+
+        $this->assertSame(300.0, $service->totalForMonth(2026, 12));
+        $this->assertSame(100.0, $service->totalForMonth(2026, 12, activePlayersOnly: true));
+        $this->assertSame(300.0, $service->totalsForYear(2026)[12]);
+        $this->assertSame(100.0, $service->totalsForYear(2026, activePlayersOnly: true)[12]);
+    }
+
+    private function createSubscription(int $year, int $month, float $required, PlayerStatus $status = PlayerStatus::Active): Subscription
     {
         $team = Team::create([
-            'name' => 'فريق '.$year.'-'.$month,
+            'name' => 'فريق '.$year.'-'.$month.'-'.$status->value,
             'is_active' => true,
         ]);
 
         $group = TrainingGroup::create([
             'team_id' => $team->id,
-            'name' => 'مجموعة '.$year.'-'.$month,
+            'name' => 'مجموعة '.$year.'-'.$month.'-'.$status->value,
             'default_fee' => $required,
         ]);
 
         $player = Player::create([
-            'full_name' => 'لاعب '.$year.'-'.$month,
+            'full_name' => 'لاعب '.$year.'-'.$month.'-'.$status->value,
             'training_group_id' => $group->id,
-            'status' => PlayerStatus::Active,
+            'status' => $status,
         ]);
 
         return Subscription::create([
