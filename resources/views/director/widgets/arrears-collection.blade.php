@@ -1,7 +1,7 @@
 <section class="card">
     <div class="section-head">
         <h2>المتأخرات ونسبة التحصيل</h2>
-        <p class="muted">{{ $monthLabel }} {{ $year }} • {{ $arrears['subscriptionCount'] }} اشتراك</p>
+        <p class="muted">{{ $monthLabel }} {{ $year }} • {{ $arrears['subscriptionCount'] }} اشتراك • اللاعبون النشطون فقط</p>
     </div>
 
     <div class="stats-grid">

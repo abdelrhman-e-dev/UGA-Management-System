@@ -1,7 +1,7 @@
 <section class="card">
     <div class="section-head">
         <h2>ملخص {{ $monthLabel }} {{ $year }}</h2>
-        <p class="muted">الأرقام المالية للشهر المحدد.</p>
+        <p class="muted">الأرقام المالية للشهر المحدد. تُحتسب اشتراكات اللاعبين النشطين فقط.</p>
     </div>
 
     <div class="stats-grid">
