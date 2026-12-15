@@ -57,6 +57,7 @@
         }
 
         .card {
+            min-width: 0;
             background: var(--uga-surface);
             border: 1px solid var(--uga-border);
             border-radius: 12px;
@@ -244,8 +245,9 @@
             grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
         }
 
-        .widgets { display: grid; gap: 16px; }
-        .section-head { margin-bottom: 16px; }
+        .widgets { display: grid; gap: 16px; min-width: 0; }
+        .widgets > * { min-width: 0; }
+        .section-head { margin-bottom: 16px; min-width: 0; }
         .section-head h2 { margin-bottom: 4px; }
         .section-head .muted { margin: 0; }
 
@@ -256,6 +258,7 @@
         }
 
         .stat {
+            min-width: 0;
             padding: 14px;
             border: 1px solid var(--uga-border);
             border-radius: 12px;
@@ -274,6 +277,7 @@
             font-size: 20px;
             line-height: 1.4;
             font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
         }
 
         .stat-note {
@@ -287,7 +291,11 @@
         .success { color: var(--uga-success); }
         .danger { color: var(--uga-danger); }
 
-        .table-wrap { overflow-x: auto; }
+        .table-wrap {
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
 
         table {
             width: 100%;
@@ -335,17 +343,25 @@
             background: var(--uga-primary);
         }
 
-        .source-list { display: grid; gap: 14px; }
-        .source-row { display: grid; gap: 4px; }
+        .source-list { display: grid; gap: 14px; min-width: 0; }
+        .source-row { display: grid; gap: 4px; min-width: 0; }
 
         .source-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            min-width: 0;
+            flex-wrap: wrap;
         }
 
-        .source-head strong { font-variant-numeric: tabular-nums; }
+        .source-head > * { min-width: 0; }
+        .source-head span { overflow-wrap: anywhere; }
+
+        .source-head strong {
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
 
         .legend {
             display: flex;
@@ -366,7 +382,12 @@
         .dot.income { background: var(--uga-income); }
         .dot.expense { background: var(--uga-expense); }
 
-        .chart-scroll { overflow-x: auto; padding-bottom: 4px; }
+        .chart-scroll {
+            max-width: 100%;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
 
         .chart {
             display: flex;
@@ -487,14 +508,60 @@
         }
 
         @media (max-width: 760px) {
+            .page {
+                width: calc(100% - 24px);
+                padding: 20px 0 32px;
+            }
+
+            .card { padding: 18px; }
+            h1 { font-size: 22px; }
+            h2 { font-size: 17px; }
+
             .topbar { align-items: flex-start; flex-direction: column; }
             .topbar-actions { width: 100%; justify-content: space-between; }
             .filters-grid { grid-template-columns: 1fr 1fr; }
             .filters-action { grid-column: 1 / -1; }
+            .stats-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+            .chart {
+                min-width: 620px;
+                height: 220px;
+            }
+
+            table { font-size: 13px; }
+            th, td { padding: 8px 10px; }
         }
 
         @media (max-width: 520px) {
+            .page {
+                width: calc(100% - 16px);
+                padding: 16px 0 28px;
+            }
+
+            .card { padding: 16px; }
             .filters-grid { grid-template-columns: 1fr; }
+            .filters-action { flex-wrap: wrap; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .export-actions { flex-direction: column; }
+            .export-link { justify-content: center; }
+
+            .source-head {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 2px;
+            }
+
+            .chart {
+                min-width: 560px;
+                height: 200px;
+            }
+
+            .chart-label { font-size: 9px; }
+
+            .table-wrap table {
+                width: max-content;
+                min-width: 100%;
+            }
         }
 
         @media print {
