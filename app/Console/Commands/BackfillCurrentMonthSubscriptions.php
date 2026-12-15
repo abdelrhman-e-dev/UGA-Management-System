@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PlayerStatus;
 use App\Models\Player;
 use App\Models\Subscription;
 use App\Services\SubscriptionService;
@@ -24,6 +25,7 @@ class BackfillCurrentMonthSubscriptions extends Command
 
         Player::query()
             ->whereNotNull('training_group_id')
+            ->where('status', '!=', PlayerStatus::Expired->value)
             ->chunkById(200, function ($players) use ($subscriptions, $dryRun, $now, &$created, &$skipped): void {
                 foreach ($players as $player) {
                     $exists = Subscription::query()

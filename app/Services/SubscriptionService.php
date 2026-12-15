@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PlayerStatus;
 use App\Models\Player;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
@@ -20,7 +21,7 @@ class SubscriptionService
 
     public function ensureCurrentMonthSubscription(Player $player, bool $updateUnpaid = false): ?Subscription
     {
-        if (blank($player->training_group_id)) {
+        if (blank($player->training_group_id) || $player->status === PlayerStatus::Expired) {
             return null;
         }
 
