@@ -53,22 +53,27 @@ class SubscriptionRevenueService
         ];
     }
 
-    public function totalForMonth(int $year, int $month): float
+    public function totalForMonth(int $year, int $month, bool $activePlayersOnly = false): float
     {
         return (float) SubscriptionPayment::query()
             ->whereHas('subscription', fn ($query) => $query
                 ->where('year', $year)
-                ->where('month', $month))
+                ->where('month', $month)
+                ->when($activePlayersOnly, fn ($query) => $query->forActivePlayers()))
             ->sum('amount');
     }
 
-    public function totalsForYear(int $year): array
+    public function totalsForYear(int $year, bool $activePlayersOnly = false): array
     {
         $totals = array_fill(1, 12, 0.0);
 
         SubscriptionPayment::query()
             ->join('subscriptions', 'subscriptions.id', '=', 'subscription_payments.subscription_id')
             ->where('subscriptions.year', $year)
+            ->when($activePlayersOnly, fn ($query) => $query->whereHas(
+                'subscription',
+                fn ($query) => $query->forActivePlayers(),
+            ))
             ->selectRaw('subscriptions.month as target_month, SUM(subscription_payments.amount) as total')
             ->groupBy('subscriptions.month')
             ->get()

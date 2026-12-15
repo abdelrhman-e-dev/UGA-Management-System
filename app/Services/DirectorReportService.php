@@ -58,7 +58,7 @@ class DirectorReportService
 
         [$start, $end] = $this->monthBounds($year, $month);
 
-        $subscriptionIncome = $this->subscriptionRevenue->totalForMonth($year, $month);
+        $subscriptionIncome = $this->subscriptionRevenue->totalForMonth($year, $month, activePlayersOnly: true);
 
         $otherIncome = (float) Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])
@@ -74,6 +74,7 @@ class DirectorReportService
             ->sum('amount');
 
         $subscriptions = Subscription::query()
+            ->forActivePlayers()
             ->where('year', $year)
             ->where('month', $month);
 
@@ -126,7 +127,7 @@ class DirectorReportService
         $start = $year.'-01-01';
         $end = $year.'-12-31 23:59:59';
 
-        $income = $this->subscriptionRevenue->totalsForYear($year);
+        $income = $this->subscriptionRevenue->totalsForYear($year, activePlayersOnly: true);
         $expenses = array_fill(1, 12, 0.0);
 
         Revenue::query()
@@ -241,10 +242,10 @@ class DirectorReportService
         $summary = $this->summary($year, $month);
 
         $unpaidCount = Subscription::query()
+            ->forActivePlayers()
             ->where('year', $year)
             ->where('month', $month)
             ->where('arrears_amount', '>', 0)
-            ->whereHas('player', fn ($query) => $query->where('status', PlayerStatus::Active->value))
             ->count();
 
         return [
@@ -297,6 +298,7 @@ class DirectorReportService
         $chart = collect($this->incomeExpenseChart($year))->keyBy('month');
 
         $subscriptions = Subscription::query()
+            ->forActivePlayers()
             ->where('year', $year)
             ->get(['month', 'required_amount', 'paid_amount', 'discount_amount', 'arrears_amount']);
 

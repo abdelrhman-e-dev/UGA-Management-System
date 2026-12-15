@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\PlayerStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +36,14 @@ class Subscription extends Model
             'arrears_amount' => 'decimal:2',
             'payment_date' => 'date',
         ];
+    }
+
+    public function scopeForActivePlayers(Builder $query): Builder
+    {
+        return $query->whereHas(
+            'player',
+            fn (Builder $query): Builder => $query->where('status', PlayerStatus::Active->value),
+        );
     }
 
     public function player(): BelongsTo
