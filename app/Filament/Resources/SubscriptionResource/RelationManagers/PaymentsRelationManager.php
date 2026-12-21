@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SubscriptionResource\RelationManagers;
 
+use App\Enums\PaymentMethod;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Services\SubscriptionService;
 use Filament\Forms;
@@ -39,6 +40,12 @@ class PaymentsRelationManager extends RelationManager
                             ->required()
                             ->minValue(0.01)
                             ->suffix('ج.م'),
+                        Forms\Components\Select::make('payment_method')
+                            ->label('طريقة الدفع')
+                            ->options(PaymentMethod::class)
+                            ->default(PaymentMethod::Cash)
+                            ->required()
+                            ->prefixIcon('heroicon-o-credit-card'),
                         Forms\Components\DatePicker::make('paid_at')
                             ->label('تاريخ السداد')
                             ->required()
@@ -63,6 +70,11 @@ class PaymentsRelationManager extends RelationManager
                     ->money('EGP')
                     ->alignEnd()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => self::methodOf($state)?->getLabel() ?? $state)
+                    ->color(fn ($state) => self::methodOf($state) === PaymentMethod::InstaPay ? 'info' : 'success'),
                 Tables\Columns\TextColumn::make('paid_at')
                     ->label('تاريخ السداد')
                     ->date('d/m/Y')
@@ -103,5 +115,10 @@ class PaymentsRelationManager extends RelationManager
     private function recalculate(): void
     {
         app(SubscriptionService::class)->syncTotals($this->getOwnerRecord());
+    }
+
+    private static function methodOf(mixed $state): ?PaymentMethod
+    {
+        return $state instanceof PaymentMethod ? $state : PaymentMethod::tryFrom((string) $state);
     }
 }
