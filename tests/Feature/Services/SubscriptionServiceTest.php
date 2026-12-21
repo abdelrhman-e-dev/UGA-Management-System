@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Models\Player;
 use App\Models\Subscription;
@@ -103,7 +104,15 @@ class SubscriptionServiceTest extends TestCase
 
         $payment = $this->service->recordPayment($subscription, ['amount' => 300, 'paid_at' => '2026-07-05']);
 
-        $this->service->updatePayment($payment, ['amount' => 450, 'paid_at' => '2026-07-06']);
+        $this->assertSame(PaymentMethod::Cash, $payment->payment_method);
+
+        $updated = $this->service->updatePayment($payment, [
+            'amount' => 450,
+            'payment_method' => PaymentMethod::InstaPay,
+            'paid_at' => '2026-07-06',
+        ]);
+
+        $this->assertSame(PaymentMethod::InstaPay, $updated->payment_method);
 
         $subscription->refresh();
 

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\SubscriptionResource\Pages\CreateSubscription;
 use App\Filament\Resources\SubscriptionResource\Pages\EditSubscription;
 use App\Filament\Resources\SubscriptionResource\Pages\ListSubscriptions;
+use App\Filament\Resources\SubscriptionResource\RelationManagers\PaymentsRelationManager;
 use App\Models\Player;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
@@ -77,6 +79,84 @@ class SubscriptionResourceTest extends TestCase
             ->assertSee('المدفوعات')
             ->assertSee('إضافة دفعة');
         $this->get("/admin/subscriptions/{$subscription->id}/edit")->assertOk()->assertSee('دفعة أولى');
+    }
+
+    public function test_payments_relation_manager_records_instapay_payment(): void
+    {
+        $team = Team::create(['name' => 'Relation Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Relation Group',
+            'default_fee' => 500,
+        ]);
+        $player = Player::create([
+            'full_name' => 'Relation Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 500,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 500,
+        ]);
+
+        Livewire::test(PaymentsRelationManager::class, [
+            'ownerRecord' => $subscription,
+            'pageClass' => EditSubscription::class,
+        ])
+            ->callTableAction('create', data: [
+                'amount' => 250,
+                'payment_method' => PaymentMethod::InstaPay->value,
+                'paid_at' => '2026-07-12',
+                'notes' => 'إنستاباي',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $payment = SubscriptionPayment::query()->sole();
+
+        $this->assertSame(PaymentMethod::InstaPay, $payment->payment_method);
+        $this->assertSame('250.00', $payment->amount);
+
+        $subscription->refresh();
+
+        $this->assertSame('250.00', $subscription->paid_amount);
+        $this->assertSame('250.00', $subscription->arrears_amount);
+    }
+
+    public function test_subscriptions_table_shows_the_team_instead_of_the_group(): void
+    {
+        $team = Team::create(['name' => 'Team Column', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Hidden Group Column',
+            'default_fee' => 750,
+        ]);
+        $player = Player::create([
+            'full_name' => 'Team Column Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $subscription = Subscription::create([
+            'player_id' => $player->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+        ]);
+
+        Livewire::test(ListSubscriptions::class)
+            ->assertSee('Team Column')
+            ->assertDontSee('Hidden Group Column')
+            ->searchTable('Team Column')
+            ->assertCanSeeTableRecords([$subscription]);
     }
 
     public function test_subscriptions_default_to_the_current_month(): void
@@ -223,11 +303,13 @@ class SubscriptionResourceTest extends TestCase
                 'payments' => [
                     [
                         'amount' => 300,
+                        'payment_method' => PaymentMethod::Cash->value,
                         'paid_at' => '2026-07-10',
                         'notes' => 'دفعة أولى',
                     ],
                     [
                         'amount' => 200,
+                        'payment_method' => PaymentMethod::InstaPay->value,
                         'paid_at' => '2026-07-20',
                         'notes' => 'دفعة ثانية',
                     ],
@@ -244,12 +326,14 @@ class SubscriptionResourceTest extends TestCase
         $this->assertDatabaseHas('subscription_payments', [
             'subscription_id' => $subscription->id,
             'amount' => 300,
+            'payment_method' => PaymentMethod::Cash->value,
             'paid_at' => '2026-07-10 00:00:00',
             'notes' => 'دفعة أولى',
         ]);
         $this->assertDatabaseHas('subscription_payments', [
             'subscription_id' => $subscription->id,
             'amount' => 200,
+            'payment_method' => PaymentMethod::InstaPay->value,
             'paid_at' => '2026-07-20 00:00:00',
             'notes' => 'دفعة ثانية',
         ]);

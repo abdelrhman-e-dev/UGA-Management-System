@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Enums\RevenueType;
 use App\Models\Expense;
@@ -99,7 +100,15 @@ class DailyLedgerServiceTest extends TestCase
 
         SubscriptionPayment::create([
             'subscription_id' => $subscription->id,
-            'amount' => 200,
+            'amount' => 120,
+            'payment_method' => PaymentMethod::Cash,
+            'paid_at' => '2026-12-05',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 80,
+            'payment_method' => PaymentMethod::InstaPay,
             'paid_at' => '2026-12-05',
         ]);
 
@@ -124,6 +133,8 @@ class DailyLedgerServiceTest extends TestCase
         $day5 = app(DailyLedgerService::class)->forMonth(2026, 12)->firstWhere('day', 5);
 
         $this->assertSame(200.0, $day5['subscription_income']);
+        $this->assertSame(120.0, $day5['subscription_cash']);
+        $this->assertSame(80.0, $day5['subscription_instapay']);
         $this->assertSame(150.0, $day5['private_income']);
         $this->assertSame(100.0, $day5['cafeteria_income']);
         $this->assertSame(50.0, $day5['other_income']);
@@ -179,7 +190,8 @@ class DailyLedgerServiceTest extends TestCase
         $breakdown = app(DailyLedgerService::class)->breakdown(2026, 12);
 
         $this->assertSame([
-            ['key' => 'subscriptions', 'label' => 'اشتراكات', 'amount' => 600.0],
+            ['key' => 'subscriptions_cash', 'label' => 'اشتراكات - كاش', 'amount' => 600.0],
+            ['key' => 'subscriptions_instapay', 'label' => 'اشتراكات - إنستاباي', 'amount' => 0.0],
             ['key' => 'private', 'label' => 'حصص فردية (برايفيت)', 'amount' => 150.0],
             ['key' => 'cafeteria', 'label' => 'مبيعات الكافتيريا', 'amount' => 100.0],
             ['key' => 'other', 'label' => 'أخرى', 'amount' => 50.0],
@@ -198,7 +210,7 @@ class DailyLedgerServiceTest extends TestCase
     {
         $breakdown = app(DailyLedgerService::class)->breakdown(2026, 12);
 
-        $this->assertCount(3, $breakdown['income']);
+        $this->assertCount(4, $breakdown['income']);
         $this->assertCount(4, $breakdown['expenses']);
         $this->assertSame(
             0.0,
@@ -400,6 +412,44 @@ class DailyLedgerServiceTest extends TestCase
         $this->assertSame('before', $january->first()['type']);
         $this->assertSame(500.0, $january->first()['income']);
         $this->assertSame(500.0, $january->sum('income'));
+    }
+
+    public function test_it_splits_prepaid_and_late_subscription_payments_by_method(): void
+    {
+        $subscription = $this->createSubscription(2026, 12, 1000);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 600,
+            'payment_method' => PaymentMethod::InstaPay,
+            'paid_at' => '2026-11-20',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 300,
+            'payment_method' => PaymentMethod::Cash,
+            'paid_at' => '2027-01-15',
+        ]);
+
+        $days = app(DailyLedgerService::class)->forMonth(2026, 12);
+        $before = $days->first();
+        $after = $days->last();
+
+        $this->assertSame('before', $before['type']);
+        $this->assertSame(0.0, $before['subscription_cash']);
+        $this->assertSame(600.0, $before['subscription_instapay']);
+        $this->assertSame(600.0, $before['subscription_income']);
+
+        $this->assertSame('after', $after['type']);
+        $this->assertSame(300.0, $after['subscription_cash']);
+        $this->assertSame(0.0, $after['subscription_instapay']);
+        $this->assertSame(300.0, $after['subscription_income']);
+
+        $breakdown = collect(app(DailyLedgerService::class)->breakdown(2026, 12)['income'])->keyBy('key');
+
+        $this->assertSame(300.0, $breakdown['subscriptions_cash']['amount']);
+        $this->assertSame(600.0, $breakdown['subscriptions_instapay']['amount']);
     }
 
     private function createSubscription(int $year, int $month, float $required): Subscription

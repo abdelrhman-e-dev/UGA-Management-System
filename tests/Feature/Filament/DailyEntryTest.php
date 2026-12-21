@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\RevenueType;
 use App\Enums\UserRole;
 use App\Filament\Pages\DailyEntry;
@@ -40,7 +41,8 @@ class DailyEntryTest extends TestCase
             ->assertSee('إضافة مصروف')
             ->assertSee('تفصيل الدخل')
             ->assertSee('تفصيل المصروفات')
-            ->assertSee('اشتراكات')
+            ->assertSee('اشتراكات كاش')
+            ->assertSee('اشتراكات إنستاباي')
             ->assertSee('برايفيت')
             ->assertSee('الكافتيريا')
             ->assertSee('رواتب')
@@ -53,6 +55,7 @@ class DailyEntryTest extends TestCase
             ->callAction('addIncome', data: [
                 'type' => RevenueType::Cafeteria->value,
                 'amount' => 150,
+                'payment_method' => PaymentMethod::InstaPay->value,
                 'revenue_date' => '2026-12-05',
             ])
             ->assertHasNoActionErrors();
@@ -60,6 +63,7 @@ class DailyEntryTest extends TestCase
         $revenue = Revenue::query()->sole();
 
         $this->assertSame(RevenueType::Cafeteria, $revenue->type);
+        $this->assertSame(PaymentMethod::InstaPay, $revenue->payment_method);
         $this->assertSame('150.00', $revenue->amount);
         $this->assertSame('2026-12-05', $revenue->revenue_date->toDateString());
     }
@@ -79,6 +83,7 @@ class DailyEntryTest extends TestCase
         $expense = Expense::query()->sole();
 
         $this->assertSame(ExpenseCategory::AcademyOps, $expense->category);
+        $this->assertSame(PaymentMethod::Cash, $expense->payment_method);
         $this->assertSame('75.00', $expense->amount);
         $this->assertSame('2026-12-05', $expense->expense_date->toDateString());
         $this->assertSame(2026, $expense->target_year);

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PayrollStatus;
 use App\Enums\PlayerStatus;
 use App\Enums\RevenueType;
@@ -31,6 +32,8 @@ class DirectorReportServiceTest extends TestCase
 
         $this->assertSame(1000.0, $report['currentMonth']['income']);
         $this->assertSame(600.0, $report['currentMonth']['subscriptionIncome']);
+        $this->assertSame(600.0, $report['currentMonth']['subscriptionCash']);
+        $this->assertSame(0.0, $report['currentMonth']['subscriptionInstapay']);
         $this->assertSame(400.0, $report['currentMonth']['otherIncome']);
         $this->assertSame(650.0, $report['currentMonth']['expenses']);
         $this->assertSame(500.0, $report['currentMonth']['salaryExpenses']);
@@ -46,10 +49,12 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(1, $report['currentMonth']['activeStaff']);
 
         $this->assertSame(70.0, $report['arrears']['collectionRate']);
+        $this->assertSame(600.0, $report['arrears']['cashCollected']);
+        $this->assertSame(0.0, $report['arrears']['instapayCollected']);
         $this->assertSame(1, $report['arrears']['unpaidCount']);
 
         $this->assertSame([
-            ['key' => 'subscriptions', 'label' => 'اشتراكات', 'amount' => 600.0, 'percent' => 60.0],
+            ['key' => 'subscriptions_cash', 'label' => 'اشتراكات - كاش', 'amount' => 600.0, 'percent' => 60.0],
             ['key' => 'private', 'label' => 'حصص فردية (برايفيت)', 'amount' => 150.0, 'percent' => 15.0],
             ['key' => 'cafeteria', 'label' => 'الكافتيريا', 'amount' => 250.0, 'percent' => 25.0],
         ], $report['incomeSources']);
@@ -279,6 +284,8 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(300.0, $report['currentMonth']['arrears']);
         $this->assertSame(70.0, $report['currentMonth']['collectionRate']);
         $this->assertSame(600.0, $report['currentMonth']['subscriptionIncome']);
+        $this->assertSame(600.0, $report['currentMonth']['subscriptionCash']);
+        $this->assertSame(0.0, $report['currentMonth']['subscriptionInstapay']);
         $this->assertSame(600.0, $report['currentMonth']['income']);
         $this->assertSame(600.0, $report['currentMonth']['net']);
 
@@ -301,7 +308,67 @@ class DirectorReportServiceTest extends TestCase
         $this->assertSame(300.0, $report['yearlyTable']['totals']['arrears']);
 
         $this->assertSame([
-            ['key' => 'subscriptions', 'label' => 'اشتراكات', 'amount' => 600.0, 'percent' => 100.0],
+            ['key' => 'subscriptions_cash', 'label' => 'اشتراكات - كاش', 'amount' => 600.0, 'percent' => 100.0],
+        ], $report['incomeSources']);
+    }
+
+    public function test_subscription_method_totals_only_include_active_players(): void
+    {
+        $team = Team::create(['name' => 'Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Group',
+            'default_fee' => 1000,
+        ]);
+
+        foreach ([
+            [PlayerStatus::Active, 300, PaymentMethod::Cash, 200, PaymentMethod::InstaPay],
+            [PlayerStatus::Suspended, 100, PaymentMethod::Cash, 800, PaymentMethod::InstaPay],
+        ] as [$status, $cash, $cashMethod, $instapay, $instapayMethod]) {
+            $player = Player::create([
+                'full_name' => 'Player '.$status->value,
+                'guardian_phone' => '01100000'.$status->value,
+                'training_group_id' => $group->id,
+                'status' => $status,
+            ]);
+
+            $subscription = Subscription::create([
+                'player_id' => $player->id,
+                'training_group_id' => $group->id,
+                'year' => 2026,
+                'month' => 7,
+                'required_amount' => $cash + $instapay,
+                'paid_amount' => $cash + $instapay,
+                'discount_amount' => 0,
+                'arrears_amount' => 0,
+            ]);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => $cash,
+                'payment_method' => $cashMethod,
+                'paid_at' => '2026-07-10',
+            ]);
+
+            SubscriptionPayment::create([
+                'subscription_id' => $subscription->id,
+                'amount' => $instapay,
+                'payment_method' => $instapayMethod,
+                'paid_at' => '2026-07-20',
+            ]);
+        }
+
+        $report = app(DirectorReportService::class)->build(2026, 7, 2026, 6);
+
+        $this->assertSame(500.0, $report['currentMonth']['subscriptionIncome']);
+        $this->assertSame(300.0, $report['currentMonth']['subscriptionCash']);
+        $this->assertSame(200.0, $report['currentMonth']['subscriptionInstapay']);
+        $this->assertSame(300.0, $report['arrears']['cashCollected']);
+        $this->assertSame(200.0, $report['arrears']['instapayCollected']);
+
+        $this->assertSame([
+            ['key' => 'subscriptions_cash', 'label' => 'اشتراكات - كاش', 'amount' => 300.0, 'percent' => 60.0],
+            ['key' => 'subscriptions_instapay', 'label' => 'اشتراكات - إنستاباي', 'amount' => 200.0, 'percent' => 40.0],
         ], $report['incomeSources']);
     }
 

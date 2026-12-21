@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\UserRole;
 use App\Filament\Resources\ExpenseResource\Pages\CreateExpense;
 use App\Models\Expense;
@@ -41,6 +42,10 @@ class ExpenseResourceTest extends TestCase
             'description' => 'عهدة تدريب',
             'staff_id' => $staff->id,
         ]);
+
+        $expense->refresh();
+
+        $this->assertSame(PaymentMethod::Cash, $expense->payment_method);
 
         $this->get('/admin/expenses')
             ->assertOk()
@@ -83,6 +88,7 @@ class ExpenseResourceTest extends TestCase
             ->assertFormFieldIsVisible('staff_id')
             ->fillForm([
                 'amount' => 300,
+                'payment_method' => PaymentMethod::InstaPay->value,
                 'expense_date' => '2026-12-05',
                 'target_year' => 2026,
                 'target_month' => 12,
@@ -95,6 +101,7 @@ class ExpenseResourceTest extends TestCase
         $expense = Expense::query()->sole();
 
         $this->assertSame(ExpenseCategory::Private, $expense->category);
+        $this->assertSame(PaymentMethod::InstaPay, $expense->payment_method);
         $this->assertSame('300.00', $expense->amount);
         $this->assertSame(2026, $expense->target_year);
         $this->assertSame(12, $expense->target_month);

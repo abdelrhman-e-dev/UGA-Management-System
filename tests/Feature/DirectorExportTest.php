@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\DirectorWidget;
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PayrollStatus;
 use App\Enums\PlayerStatus;
 use App\Enums\RevenueType;
@@ -58,6 +59,8 @@ class DirectorExportTest extends TestCase
         );
 
         $this->assertStringContainsString('ملخص يوليو 2026', $html);
+        $this->assertStringContainsString('اشتراكات كاش', $html);
+        $this->assertStringContainsString('اشتراكات إنستاباي', $html);
         $this->assertStringContainsString('850.00', $html);
         $this->assertStringNotContainsString('مقارنة الشهرين', $html);
         $this->assertStringNotContainsString('ملخص الرواتب', $html);
@@ -119,8 +122,12 @@ class DirectorExportTest extends TestCase
         $this->assertSame('ملخص يوليو 2026', $sheet->getCell('A1')->getValue());
         $this->assertSame('الإيرادات', $sheet->getCell('A4')->getValue());
         $this->assertEquals(850, $sheet->getCell('B4')->getValue());
-        $this->assertEquals(200, $sheet->getCell('B10')->getValue());
-        $this->assertEquals(70, $sheet->getCell('B15')->getValue());
+        $this->assertSame('اشتراكات كاش', $sheet->getCell('A6')->getValue());
+        $this->assertEquals(400, $sheet->getCell('B6')->getValue());
+        $this->assertSame('اشتراكات إنستاباي', $sheet->getCell('A7')->getValue());
+        $this->assertEquals(200, $sheet->getCell('B7')->getValue());
+        $this->assertEquals(200, $sheet->getCell('B12')->getValue());
+        $this->assertEquals(70, $sheet->getCell('B17')->getValue());
 
         $spreadsheet->disconnectWorksheets();
     }
@@ -184,8 +191,16 @@ class DirectorExportTest extends TestCase
 
         SubscriptionPayment::create([
             'subscription_id' => $subscription->id,
-            'amount' => 600,
+            'amount' => 400,
+            'payment_method' => PaymentMethod::Cash,
             'paid_at' => '2026-07-10',
+        ]);
+
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription->id,
+            'amount' => 200,
+            'payment_method' => PaymentMethod::InstaPay,
+            'paid_at' => '2026-07-20',
         ]);
 
         Revenue::create([
