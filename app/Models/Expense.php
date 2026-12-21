@@ -3,13 +3,14 @@
 namespace App\Models;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['category', 'amount', 'expense_date', 'target_year', 'target_month', 'description', 'payroll_id', 'staff_id'])]
+#[Fillable(['category', 'amount', 'payment_method', 'expense_date', 'target_year', 'target_month', 'description', 'payroll_id', 'staff_id'])]
 class Expense extends Model
 {
     use HasFactory;
@@ -19,6 +20,7 @@ class Expense extends Model
         return [
             'category' => ExpenseCategory::class,
             'amount' => 'decimal:2',
+            'payment_method' => PaymentMethod::class,
             'expense_date' => 'date',
             'target_year' => 'integer',
             'target_month' => 'integer',
