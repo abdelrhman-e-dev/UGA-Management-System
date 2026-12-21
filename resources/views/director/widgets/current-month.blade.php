@@ -24,6 +24,7 @@
             <span class="stat-label">اشتراكات الشهر</span>
             <strong class="stat-value">{{ $summary['subscriptionCount'] }}</strong>
             <span class="stat-note">متوقع {{ number_format($summary['required'], 2) }} • محصّل {{ number_format($summary['collected'], 2) }}</span>
+            <span class="stat-note">كاش {{ number_format($summary['subscriptionCash'], 2) }} • إنستاباي {{ number_format($summary['subscriptionInstapay'], 2) }}</span>
         </div>
     </div>
 

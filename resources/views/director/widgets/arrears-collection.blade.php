@@ -12,6 +12,7 @@
         <div class="stat">
             <span class="stat-label">المحصّل</span>
             <strong class="stat-value success">{{ number_format($arrears['collected'], 2) }} ج.م</strong>
+            <span class="stat-note">كاش {{ number_format($arrears['cashCollected'], 2) }} • إنستاباي {{ number_format($arrears['instapayCollected'], 2) }}</span>
         </div>
         <div class="stat">
             <span class="stat-label">الخصومات</span>

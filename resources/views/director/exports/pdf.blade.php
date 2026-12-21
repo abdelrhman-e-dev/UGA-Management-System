@@ -38,6 +38,7 @@
             <table>
                 <tbody>
                     <tr><th>الإيرادات</th><td>{{ number_format($summary['income'], 2) }}</td><th>اشتراكات</th><td>{{ number_format($summary['subscriptionIncome'], 2) }}</td></tr>
+                    <tr><th>اشتراكات كاش</th><td>{{ number_format($summary['subscriptionCash'], 2) }}</td><th>اشتراكات إنستاباي</th><td>{{ number_format($summary['subscriptionInstapay'], 2) }}</td></tr>
                     <tr><th>إيرادات أخرى</th><td>{{ number_format($summary['otherIncome'], 2) }}</td><th>المصروفات</th><td>{{ number_format($summary['expenses'], 2) }}</td></tr>
                     <tr><th>رواتب</th><td>{{ number_format($summary['salaryExpenses'], 2) }}</td><th>مصروفات تشغيلية</th><td>{{ number_format($summary['operatingExpenses'], 2) }}</td></tr>
                     <tr><th>صافي الشهر</th><td class="{{ $summary['net'] >= 0 ? 'success' : 'danger' }}">{{ number_format($summary['net'], 2) }}</td><th>اشتراكات الشهر</th><td>{{ $summary['subscriptionCount'] }}</td></tr>
@@ -160,6 +161,8 @@
                 <tbody>
                     <tr><th>المطلوب</th><td>{{ number_format($arrears['required'], 2) }}</td></tr>
                     <tr><th>المحصّل</th><td>{{ number_format($arrears['collected'], 2) }}</td></tr>
+                    <tr><th>المحصّل كاش</th><td>{{ number_format($arrears['cashCollected'], 2) }}</td></tr>
+                    <tr><th>المحصّل إنستاباي</th><td>{{ number_format($arrears['instapayCollected'], 2) }}</td></tr>
                     <tr><th>الخصومات</th><td>{{ number_format($arrears['discount'], 2) }}</td></tr>
                     <tr><th>المتأخرات</th><td>{{ number_format($arrears['arrears'], 2) }}</td></tr>
                     <tr><th>نسبة التحصيل</th><td>{{ number_format($arrears['collectionRate'], 1) }}%</td></tr>

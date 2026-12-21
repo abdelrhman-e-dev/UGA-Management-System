@@ -63,7 +63,8 @@
                     <tr>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اليوم</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">التاريخ</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اشتراكات</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اشتراكات كاش</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">اشتراكات إنستاباي</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">برايفيت</th>
                         <th class="px-4 py-3 text-right font-medium text-gray-500 dark:text-gray-400">الكافتيريا</th>
                         @if ($showOtherIncome)
@@ -86,8 +87,11 @@
                                     <span class="font-medium text-amber-700 dark:text-amber-300">{{ $day['label'] }}</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-2 {{ $day['subscription_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
-                                {{ $day['subscription_income'] > 0 ? number_format($day['subscription_income'], 2).' ج.م' : '—' }}
+                            <td class="px-4 py-2 {{ $day['subscription_cash'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                {{ $day['subscription_cash'] > 0 ? number_format($day['subscription_cash'], 2).' ج.م' : '—' }}
+                            </td>
+                            <td class="px-4 py-2 {{ $day['subscription_instapay'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
+                                {{ $day['subscription_instapay'] > 0 ? number_format($day['subscription_instapay'], 2).' ج.م' : '—' }}
                             </td>
                             <td class="px-4 py-2 {{ $day['private_income'] > 0 ? 'text-green-600' : 'text-gray-400 dark:text-gray-500' }}">
                                 {{ $day['private_income'] > 0 ? number_format($day['private_income'], 2).' ج.م' : '—' }}
