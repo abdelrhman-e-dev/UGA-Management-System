@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Enums\RevenueType;
 use App\Models\Expense;
@@ -59,6 +60,7 @@ class DirectorReportService
         [$start, $end] = $this->monthBounds($year, $month);
 
         $subscriptionIncome = $this->subscriptionRevenue->totalForMonth($year, $month, activePlayersOnly: true);
+        $subscriptionMethods = $this->subscriptionRevenue->totalsByMethodForMonth($year, $month, activePlayersOnly: true);
 
         $otherIncome = (float) Revenue::query()
             ->whereBetween('revenue_date', [$start, $end])
@@ -88,6 +90,8 @@ class DirectorReportService
         return $this->summaryCache[$key] = [
             'income' => $income,
             'subscriptionIncome' => $subscriptionIncome,
+            'subscriptionCash' => $subscriptionMethods[PaymentMethod::Cash->value],
+            'subscriptionInstapay' => $subscriptionMethods[PaymentMethod::InstaPay->value],
             'otherIncome' => $otherIncome,
             'expenses' => $expenses,
             'salaryExpenses' => $salaryExpenses,
@@ -173,9 +177,14 @@ class DirectorReportService
 
         $sources = [
             [
-                'key' => 'subscriptions',
-                'label' => 'اشتراكات',
-                'amount' => $summary['subscriptionIncome'],
+                'key' => 'subscriptions_cash',
+                'label' => 'اشتراكات - كاش',
+                'amount' => $summary['subscriptionCash'],
+            ],
+            [
+                'key' => 'subscriptions_instapay',
+                'label' => 'اشتراكات - إنستاباي',
+                'amount' => $summary['subscriptionInstapay'],
             ],
         ];
 
@@ -251,6 +260,8 @@ class DirectorReportService
         return [
             'required' => $summary['required'],
             'collected' => $summary['collected'],
+            'cashCollected' => $summary['subscriptionCash'],
+            'instapayCollected' => $summary['subscriptionInstapay'],
             'discount' => $summary['discount'],
             'arrears' => $summary['arrears'],
             'collectionRate' => $summary['collectionRate'],

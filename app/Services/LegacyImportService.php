@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\CoachRole;
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PayrollStatus;
 use App\Enums\RevenueType;
 use App\Models\Expense;
@@ -576,6 +577,7 @@ class LegacyImportService
             $revenue = new Revenue([
                 'type' => $type,
                 'player_id' => null,
+                'payment_method' => PaymentMethod::Cash,
                 'revenue_date' => $date,
                 'notes' => $notes,
             ]);
@@ -606,6 +608,7 @@ class LegacyImportService
         if ($expense === null) {
             $expense = new Expense([
                 'category' => $category,
+                'payment_method' => PaymentMethod::Cash,
                 'expense_date' => $date,
                 'target_year' => $target->year,
                 'target_month' => $target->month,

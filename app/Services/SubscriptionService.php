@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Models\Player;
 use App\Models\Subscription;
@@ -91,6 +92,7 @@ class SubscriptionService
         return DB::transaction(function () use ($subscription, $data) {
             $payment = $subscription->payments()->create([
                 'amount' => $data['amount'],
+                'payment_method' => $data['payment_method'] ?? PaymentMethod::Cash,
                 'paid_at' => $data['paid_at'] ?? now()->toDateString(),
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -106,6 +108,7 @@ class SubscriptionService
         return DB::transaction(function () use ($payment, $data) {
             $payment->update([
                 'amount' => $data['amount'],
+                'payment_method' => $data['payment_method'] ?? $payment->payment_method,
                 'paid_at' => $data['paid_at'] ?? $payment->paid_at,
                 'notes' => $data['notes'] ?? null,
             ]);

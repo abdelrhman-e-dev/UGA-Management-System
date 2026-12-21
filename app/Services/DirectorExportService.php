@@ -92,6 +92,8 @@ class DirectorExportService
         $this->writeKeyValueRows($sheet, 4, [
             ['الإيرادات', $summary['income'], '#,##0.00'],
             ['اشتراكات', $summary['subscriptionIncome'], '#,##0.00'],
+            ['اشتراكات كاش', $summary['subscriptionCash'], '#,##0.00'],
+            ['اشتراكات إنستاباي', $summary['subscriptionInstapay'], '#,##0.00'],
             ['إيرادات أخرى', $summary['otherIncome'], '#,##0.00'],
             ['المصروفات', $summary['expenses'], '#,##0.00'],
             ['رواتب', $summary['salaryExpenses'], '#,##0.00'],
@@ -248,6 +250,8 @@ class DirectorExportService
         $this->writeKeyValueRows($sheet, 4, [
             ['المطلوب', $arrears['required'], '#,##0.00'],
             ['المحصّل', $arrears['collected'], '#,##0.00'],
+            ['المحصّل كاش', $arrears['cashCollected'], '#,##0.00'],
+            ['المحصّل إنستاباي', $arrears['instapayCollected'], '#,##0.00'],
             ['الخصومات', $arrears['discount'], '#,##0.00'],
             ['المتأخرات', $arrears['arrears'], '#,##0.00'],
             ['نسبة التحصيل', $arrears['collectionRate'], '0.0"%"'],

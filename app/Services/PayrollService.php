@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\PayrollStatus;
 use App\Enums\RevenueType;
 use App\Models\Expense;
@@ -132,6 +133,7 @@ class PayrollService
                 [
                     'category' => ExpenseCategory::Salaries,
                     'amount' => $netTotal,
+                    'payment_method' => PaymentMethod::Cash,
                     'expense_date' => $postingDate,
                     'target_year' => $payroll->year,
                     'target_month' => $payroll->month,
@@ -143,6 +145,7 @@ class PayrollService
                 Revenue::create([
                     'type' => RevenueType::Cafeteria,
                     'amount' => $cafeteriaTotal,
+                    'payment_method' => PaymentMethod::Cash,
                     'revenue_date' => $postingDate,
                     'notes' => $this->postingDescription($payroll, 'مسحوبات الكافيتريا من المرتبات'),
                 ]);

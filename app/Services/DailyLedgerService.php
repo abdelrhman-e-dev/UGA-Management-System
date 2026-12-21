@@ -19,6 +19,8 @@ class DailyLedgerService
         $end = $start->copy()->endOfMonth();
 
         $subscriptionIncome = $this->subscriptionRevenue->forMonth($year, $month);
+        $beforeMethods = $subscriptionIncome['methods']['before'];
+        $afterMethods = $subscriptionIncome['methods']['after'];
 
         $revenueIncome = Revenue::query()
             ->whereBetween('revenue_date', [$start->toDateString(), $end->toDateString()])
@@ -63,6 +65,8 @@ class DailyLedgerService
             $rows->push($this->periodRow(
                 'before',
                 $subscriptionIncome['before'],
+                $beforeMethods['cash'] ?? 0.0,
+                $beforeMethods['instapay'] ?? 0.0,
                 $expensesBefore,
                 'اشتراكات محصلة قبل بداية الشهر',
                 'مصروفات مسجلة قبل بداية الشهر',
@@ -75,6 +79,9 @@ class DailyLedgerService
             $dailyRevenue = $revenueIncome[$date] ?? [];
 
             $subscriptionIncomeForDay = (float) ($subscriptionIncome['byDate'][$date] ?? 0);
+            $subscriptionMethods = $subscriptionIncome['methods']['byDate'][$date] ?? [];
+            $subscriptionCashForDay = (float) ($subscriptionMethods['cash'] ?? 0);
+            $subscriptionInstapayForDay = (float) ($subscriptionMethods['instapay'] ?? 0);
             $privateIncome = (float) ($dailyRevenue['private'] ?? 0);
             $cafeteriaIncome = (float) ($dailyRevenue['cafeteria'] ?? 0);
             $otherIncome = (float) ($dailyRevenue['other'] ?? 0);
@@ -88,6 +95,8 @@ class DailyLedgerService
                 'day' => $day,
                 'date' => $date,
                 'subscription_income' => $subscriptionIncomeForDay,
+                'subscription_cash' => $subscriptionCashForDay,
+                'subscription_instapay' => $subscriptionInstapayForDay,
                 'private_income' => $privateIncome,
                 'cafeteria_income' => $cafeteriaIncome,
                 'other_income' => $otherIncome,
@@ -101,6 +110,8 @@ class DailyLedgerService
             $rows->push($this->periodRow(
                 'after',
                 $subscriptionIncome['after'],
+                $afterMethods['cash'] ?? 0.0,
+                $afterMethods['instapay'] ?? 0.0,
                 $expensesAfter,
                 'متأخرات محصلة بعد نهاية الشهر',
                 'مصروفات مسجلة بعد نهاية الشهر',
@@ -126,9 +137,14 @@ class DailyLedgerService
 
         $incomeRows = [
             [
-                'key' => 'subscriptions',
-                'label' => 'اشتراكات',
-                'amount' => (float) $subscriptionIncome['total'],
+                'key' => 'subscriptions_cash',
+                'label' => 'اشتراكات - كاش',
+                'amount' => (float) ($subscriptionIncome['methods']['total']['cash'] ?? 0),
+            ],
+            [
+                'key' => 'subscriptions_instapay',
+                'label' => 'اشتراكات - إنستاباي',
+                'amount' => (float) ($subscriptionIncome['methods']['total']['instapay'] ?? 0),
             ],
             [
                 'key' => 'private',
@@ -204,6 +220,8 @@ class DailyLedgerService
     private function periodRow(
         string $type,
         float $income,
+        float $subscriptionCash,
+        float $subscriptionInstapay,
         float $expenses,
         string $incomeLabel,
         string $expenseLabel,
@@ -221,6 +239,8 @@ class DailyLedgerService
             'day' => null,
             'date' => null,
             'subscription_income' => $income,
+            'subscription_cash' => $subscriptionCash,
+            'subscription_instapay' => $subscriptionInstapay,
             'private_income' => 0.0,
             'cafeteria_income' => 0.0,
             'other_income' => 0.0,
