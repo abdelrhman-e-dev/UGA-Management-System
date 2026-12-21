@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\PaymentMethod;
 use App\Enums\RevenueType;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\RevenueResource\Pages;
@@ -64,6 +65,12 @@ class RevenueResource extends Resource
                             ->required()
                             ->minValue(0.01)
                             ->suffix('ج.م'),
+                        Forms\Components\Select::make('payment_method')
+                            ->label('طريقة الدفع')
+                            ->options(PaymentMethod::class)
+                            ->default(PaymentMethod::Cash)
+                            ->required()
+                            ->prefixIcon('heroicon-o-credit-card'),
                         Forms\Components\DatePicker::make('revenue_date')
                             ->label('التاريخ')
                             ->required()
@@ -111,6 +118,11 @@ class RevenueResource extends Resource
                     ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
+                Tables\Columns\TextColumn::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => self::methodOf($state)?->getLabel() ?? $state)
+                    ->color(fn ($state) => self::methodOf($state) === PaymentMethod::InstaPay ? 'info' : 'success'),
                 Tables\Columns\TextColumn::make('revenue_date')
                     ->label('التاريخ')
                     ->date('d/m/Y')
@@ -131,6 +143,9 @@ class RevenueResource extends Resource
                 Tables\Filters\SelectFilter::make('type')
                     ->label('النوع')
                     ->options(RevenueType::class),
+                Tables\Filters\SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(PaymentMethod::class),
                 Tables\Filters\SelectFilter::make('player_id')
                     ->label('اللاعب')
                     ->relationship('player', 'full_name')
@@ -169,6 +184,11 @@ class RevenueResource extends Resource
     private static function typeOf(mixed $state): ?RevenueType
     {
         return $state instanceof RevenueType ? $state : RevenueType::tryFrom((string) $state);
+    }
+
+    private static function methodOf(mixed $state): ?PaymentMethod
+    {
+        return $state instanceof PaymentMethod ? $state : PaymentMethod::tryFrom((string) $state);
     }
 
     public static function getPages(): array

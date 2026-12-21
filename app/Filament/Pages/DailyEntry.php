@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Enums\RevenueType;
 use App\Models\Expense;
 use App\Models\Player;
@@ -132,6 +133,12 @@ class DailyEntry extends Page
                         ->required()
                         ->minValue(0.01)
                         ->suffix('ج.م'),
+                    Forms\Components\Select::make('payment_method')
+                        ->label('طريقة الدفع')
+                        ->options(PaymentMethod::class)
+                        ->default(PaymentMethod::Cash)
+                        ->required()
+                        ->prefixIcon('heroicon-o-credit-card'),
                     Forms\Components\DatePicker::make('revenue_date')
                         ->label('التاريخ')
                         ->required()
@@ -168,6 +175,12 @@ class DailyEntry extends Page
                         ->required()
                         ->minValue(0.01)
                         ->suffix('ج.م'),
+                    Forms\Components\Select::make('payment_method')
+                        ->label('طريقة الدفع')
+                        ->options(PaymentMethod::class)
+                        ->default(PaymentMethod::Cash)
+                        ->required()
+                        ->prefixIcon('heroicon-o-credit-card'),
                     Forms\Components\DatePicker::make('expense_date')
                         ->label('تاريخ الدفع')
                         ->required()

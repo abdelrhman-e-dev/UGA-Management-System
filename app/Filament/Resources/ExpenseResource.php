@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Enums\ExpenseCategory;
+use App\Enums\PaymentMethod;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\ExpenseResource\Pages;
 use App\Models\Expense;
@@ -58,6 +59,12 @@ class ExpenseResource extends Resource
                             ->required()
                             ->minValue(0.01)
                             ->suffix('ج.م'),
+                        Forms\Components\Select::make('payment_method')
+                            ->label('طريقة الدفع')
+                            ->options(PaymentMethod::class)
+                            ->default(PaymentMethod::Cash)
+                            ->required()
+                            ->prefixIcon('heroicon-o-credit-card'),
                         Forms\Components\DatePicker::make('expense_date')
                             ->label('التاريخ')
                             ->required()
@@ -132,6 +139,11 @@ class ExpenseResource extends Resource
                     ->alignEnd()
                     ->sortable()
                     ->summarize(Sum::make()->money('EGP')->label('الإجمالي')),
+                Tables\Columns\TextColumn::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => self::methodOf($state)?->getLabel() ?? $state)
+                    ->color(fn ($state) => self::methodOf($state) === PaymentMethod::InstaPay ? 'info' : 'success'),
                 Tables\Columns\TextColumn::make('expense_date')
                     ->label('تاريخ الدفع')
                     ->date('d/m/Y')
@@ -165,6 +177,9 @@ class ExpenseResource extends Resource
                 Tables\Filters\SelectFilter::make('category')
                     ->label('النوع')
                     ->options(ExpenseCategory::class),
+                Tables\Filters\SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(PaymentMethod::class),
                 Tables\Filters\SelectFilter::make('staff_id')
                     ->label('الموظف / المدرب')
                     ->relationship('staff', 'name')
@@ -217,6 +232,11 @@ class ExpenseResource extends Resource
     private static function categoryOf(mixed $state): ?ExpenseCategory
     {
         return $state instanceof ExpenseCategory ? $state : ExpenseCategory::tryFrom((string) $state);
+    }
+
+    private static function methodOf(mixed $state): ?PaymentMethod
+    {
+        return $state instanceof PaymentMethod ? $state : PaymentMethod::tryFrom((string) $state);
     }
 
     public static function getPages(): array

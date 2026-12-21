@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Enums\PaymentMethod;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\SubscriptionResource\Pages;
 use App\Filament\Resources\SubscriptionResource\RelationManagers;
@@ -155,6 +156,12 @@ class SubscriptionResource extends Resource
                                     ->required()
                                     ->minValue(0.01)
                                     ->suffix('ج.م'),
+                                Forms\Components\Select::make('payment_method')
+                                    ->label('طريقة الدفع')
+                                    ->options(PaymentMethod::class)
+                                    ->default(PaymentMethod::Cash)
+                                    ->required()
+                                    ->prefixIcon('heroicon-o-credit-card'),
                                 Forms\Components\DatePicker::make('paid_at')
                                     ->label('تاريخ السداد')
                                     ->required()
@@ -186,7 +193,7 @@ class SubscriptionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['player', 'trainingGroup']);
+        return parent::getEloquentQuery()->with(['player', 'trainingGroup.team']);
     }
 
     public static function table(Table $table): Table
@@ -204,8 +211,8 @@ class SubscriptionResource extends Resource
                     ->color('gray')
                     ->searchable()
                     ->toggleable(),
-                Tables\Columns\TextColumn::make('trainingGroup.name')
-                    ->label('المجموعة')
+                Tables\Columns\TextColumn::make('trainingGroup.team.name')
+                    ->label('الفريق')
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
