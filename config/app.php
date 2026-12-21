@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'UGA Management System'),
+    'name' => env('APP_NAME', 'UGA Management System '),
 
     /*
     |--------------------------------------------------------------------------
