@@ -184,6 +184,8 @@
                     <tbody>
                         <tr><th>الحالة</th><td>{{ $payroll['status'] }}</td></tr>
                         <tr><th>عدد الموظفين</th><td>{{ $payroll['items_count'] }}</td></tr>
+                        <tr><th>إجمالي المستحقات</th><td>{{ number_format($payroll['gross_total'], 2) }}</td></tr>
+                        <tr><th>السلف المخصومة</th><td>{{ number_format($payroll['advances_total'], 2) }}</td></tr>
                         <tr><th>إجمالي الصافي</th><td>{{ number_format($payroll['net_total'], 2) }}</td></tr>
                         <tr><th>الأساسي</th><td>{{ number_format($payroll['base_total'], 2) }}</td></tr>
                         <tr><th>البدلات</th><td>{{ number_format($payroll['bonus_total'] + $payroll['additions_total'], 2) }}</td></tr>
