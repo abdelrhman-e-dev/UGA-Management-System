@@ -4,11 +4,14 @@ namespace App\Models;
 
 use App\Enums\ExpenseCategory;
 use App\Enums\PaymentMethod;
+use App\Services\PayrollService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 #[Fillable(['category', 'amount', 'payment_method', 'expense_date', 'target_year', 'target_month', 'description', 'payroll_id', 'staff_id'])]
 class Expense extends Model
@@ -25,6 +28,75 @@ class Expense extends Model
             'target_year' => 'integer',
             'target_month' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Expense $expense): void {
+            $service = app(PayrollService::class);
+
+            foreach (self::advancePeriods($expense) as [$year, $month]) {
+                if ($service->isMonthApproved($year, $month)) {
+                    throw ValidationException::withMessages([
+                        'target_month' => 'لا يمكن إضافة أو تعديل مصروف سلف لشهر تم اعتماد كشف مرتباته.',
+                    ]);
+                }
+            }
+        });
+
+        static::deleting(function (Expense $expense): void {
+            $service = app(PayrollService::class);
+
+            foreach (self::advancePeriods($expense) as [$year, $month]) {
+                if ($service->isMonthApproved($year, $month)) {
+                    throw ValidationException::withMessages([
+                        'target_month' => 'لا يمكن حذف مصروف سلف من شهر تم اعتماد كشف مرتباته.',
+                    ]);
+                }
+            }
+        });
+
+        static::saved(function (Expense $expense): void {
+            $periods = self::advancePeriods($expense);
+
+            if ($periods !== []) {
+                app(PayrollService::class)->syncAutomaticAdvancesForPeriods($periods);
+            }
+        });
+
+        static::deleted(function (Expense $expense): void {
+            $periods = self::advancePeriods($expense);
+
+            if ($periods !== []) {
+                app(PayrollService::class)->syncAutomaticAdvancesForPeriods($periods);
+            }
+        });
+    }
+
+    private static function advancePeriods(Expense $expense): array
+    {
+        $periods = [];
+        $originalCategory = ExpenseCategory::tryFrom((string) $expense->getRawOriginal('category'));
+
+        if ($expense->category === ExpenseCategory::Advances && $expense->staff_id) {
+            $periods[] = [$expense->resolvedTargetYear(), $expense->resolvedTargetMonth()];
+        }
+
+        $originalStaffId = $expense->getRawOriginal('staff_id');
+
+        if ($originalCategory === ExpenseCategory::Advances && $originalStaffId) {
+            $originalYear = $expense->getRawOriginal('target_year');
+            $originalMonth = $expense->getRawOriginal('target_month');
+
+            if ($originalYear && $originalMonth) {
+                $periods[] = [(int) $originalYear, (int) $originalMonth];
+            } elseif ($originalDate = $expense->getRawOriginal('expense_date')) {
+                $date = Carbon::parse($originalDate);
+                $periods[] = [$date->year, $date->month];
+            }
+        }
+
+        return $periods;
     }
 
     public function scopeForTargetMonth(Builder $query, int $year, int $month): Builder

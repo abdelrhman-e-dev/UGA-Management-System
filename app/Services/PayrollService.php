@@ -46,6 +46,206 @@ class PayrollService
         );
     }
 
+    public function isMonthApproved(int $year, int $month): bool
+    {
+        return Payroll::query()
+            ->where('year', $year)
+            ->where('month', $month)
+            ->where('status', PayrollStatus::Approved)
+            ->exists();
+    }
+
+    public function monthSummary(int $year, int $month): array
+    {
+        $payroll = Payroll::query()
+            ->where('year', $year)
+            ->where('month', $month)
+            ->first();
+
+        if (! $payroll) {
+            return [
+                'exists' => false,
+                'status' => 'لا يوجد كشف',
+                'status_value' => null,
+                'items_count' => 0,
+                'gross_total' => 0.0,
+                'base_total' => 0.0,
+                'bonus_total' => 0.0,
+                'additions_total' => 0.0,
+                'advances_total' => 0.0,
+                'deductions_total' => 0.0,
+                'net_total' => 0.0,
+            ];
+        }
+
+        $items = $payroll->items()->get([
+            'base_salary',
+            'bonus',
+            'other_additions',
+            'advances',
+            'cafeteria_deduction',
+            'absence_deduction',
+            'other_deductions',
+            'net_salary',
+        ]);
+
+        $baseTotal = (float) $items->sum('base_salary');
+        $bonusTotal = (float) $items->sum('bonus');
+        $additionsTotal = (float) $items->sum('other_additions');
+        $advancesTotal = (float) $items->sum('advances');
+
+        return [
+            'exists' => true,
+            'status' => $payroll->status->getLabel(),
+            'status_value' => $payroll->status->value,
+            'items_count' => $items->count(),
+            'gross_total' => round($baseTotal + $bonusTotal + $additionsTotal, 2),
+            'base_total' => round($baseTotal, 2),
+            'bonus_total' => round($bonusTotal, 2),
+            'additions_total' => round($additionsTotal, 2),
+            'advances_total' => round($advancesTotal, 2),
+            'deductions_total' => round(
+                $advancesTotal
+                + (float) $items->sum('cafeteria_deduction')
+                + (float) $items->sum('absence_deduction')
+                + (float) $items->sum('other_deductions'),
+                2,
+            ),
+            'net_total' => round((float) $items->sum('net_salary'), 2),
+        ];
+    }
+
+    public function staffStatement(Staff $staff, int $fromYear, int $fromMonth, int $toYear, int $toMonth): array
+    {
+        $rows = PayrollItem::query()
+            ->where('staff_id', $staff->id)
+            ->whereHas('payroll', function ($query) use ($fromYear, $fromMonth, $toYear, $toMonth): void {
+                $query->where(function ($query) use ($fromYear, $fromMonth): void {
+                    $query->where('year', '>', $fromYear)
+                        ->orWhere(function ($query) use ($fromYear, $fromMonth): void {
+                            $query->where('year', $fromYear)->where('month', '>=', $fromMonth);
+                        });
+                })->where(function ($query) use ($toYear, $toMonth): void {
+                    $query->where('year', '<', $toYear)
+                        ->orWhere(function ($query) use ($toYear, $toMonth): void {
+                            $query->where('year', $toYear)->where('month', '<=', $toMonth);
+                        });
+                });
+            })
+            ->with('payroll')
+            ->get()
+            ->sortBy(fn (PayrollItem $item): int => ($item->payroll->year * 100) + $item->payroll->month)
+            ->values()
+            ->map(function (PayrollItem $item): array {
+                $gross = round(
+                    (float) $item->base_salary + (float) $item->bonus + (float) $item->other_additions,
+                    2,
+                );
+                $deductions = round(
+                    (float) $item->advances
+                    + (float) $item->cafeteria_deduction
+                    + (float) $item->absence_deduction
+                    + (float) $item->other_deductions,
+                    2,
+                );
+
+                return [
+                    'year' => $item->payroll->year,
+                    'month' => $item->payroll->month,
+                    'period' => sprintf('%04d-%02d', $item->payroll->year, $item->payroll->month),
+                    'period_label' => Months::options()[$item->payroll->month].' '.$item->payroll->year,
+                    'status' => $item->payroll->status->value,
+                    'status_label' => $item->payroll->status->getLabel(),
+                    'approved_at' => $item->payroll->approved_at,
+                    'base_salary' => round((float) $item->base_salary, 2),
+                    'bonus' => round((float) $item->bonus, 2),
+                    'other_additions' => round((float) $item->other_additions, 2),
+                    'gross_salary' => $gross,
+                    'advances' => round((float) $item->advances, 2),
+                    'advance_carry_in' => round((float) $item->advance_carry_in, 2),
+                    'advance_carry_out' => round((float) $item->advance_carry_out, 2),
+                    'cafeteria_deduction' => round((float) $item->cafeteria_deduction, 2),
+                    'absence_deduction' => round((float) $item->absence_deduction, 2),
+                    'other_deductions' => round((float) $item->other_deductions, 2),
+                    'deductions_total' => $deductions,
+                    'net_salary' => round((float) $item->net_salary, 2),
+                ];
+            });
+
+        return [
+            'staff' => $staff,
+            'from_year' => $fromYear,
+            'from_month' => $fromMonth,
+            'to_year' => $toYear,
+            'to_month' => $toMonth,
+            'from_label' => Months::options()[$fromMonth].' '.$fromYear,
+            'to_label' => Months::options()[$toMonth].' '.$toYear,
+            'rows' => $rows->all(),
+            'totals' => [
+                'items_count' => $rows->count(),
+                'base_total' => round((float) $rows->sum('base_salary'), 2),
+                'bonus_total' => round((float) $rows->sum('bonus'), 2),
+                'additions_total' => round((float) $rows->sum('other_additions'), 2),
+                'gross_total' => round((float) $rows->sum('gross_salary'), 2),
+                'advances_total' => round((float) $rows->sum('advances'), 2),
+                'deductions_total' => round((float) $rows->sum('deductions_total'), 2),
+                'net_total' => round((float) $rows->sum('net_salary'), 2),
+            ],
+        ];
+    }
+
+    public function syncAutomaticAdvancesForMonth(int $year, int $month): void
+    {
+        $payroll = Payroll::query()
+            ->where('year', $year)
+            ->where('month', $month)
+            ->first();
+
+        if (! $payroll || $payroll->status !== PayrollStatus::Draft) {
+            return;
+        }
+
+        $this->syncAutomaticAdvancesForDraft($payroll);
+    }
+
+    public function syncAutomaticAdvancesForPeriods(array $periods): void
+    {
+        $periods = collect($periods)
+            ->filter(fn (array $period): bool => isset($period[0], $period[1]))
+            ->unique(fn (array $period): string => $period[0].'-'.$period[1])
+            ->sortBy(fn (array $period): int => ((int) $period[0] * 100) + (int) $period[1]);
+
+        foreach ($periods as $period) {
+            $payroll = Payroll::query()
+                ->where('year', (int) $period[0])
+                ->where('month', (int) $period[1])
+                ->where('status', PayrollStatus::Draft)
+                ->first();
+
+            if ($payroll) {
+                $this->syncAutomaticAdvancesForDraft($payroll);
+
+                return;
+            }
+        }
+    }
+
+    public function syncAutomaticAdvancesForDraft(Payroll $payroll): void
+    {
+        DB::transaction(function () use ($payroll): void {
+            $locked = Payroll::query()
+                ->whereKey($payroll->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked || $locked->status !== PayrollStatus::Draft) {
+                return;
+            }
+
+            $this->syncOpenAdvanceChain($locked);
+        });
+    }
+
     public function recalculateItem(PayrollItem $item): PayrollItem
     {
         $item->absence_deduction = $this->absenceDeduction(
@@ -99,6 +299,8 @@ class PayrollService
                     );
                 });
 
+            $this->syncOpenAdvanceChain($payroll);
+
             return $payroll->load('items');
         });
     }
@@ -114,6 +316,8 @@ class PayrollService
             if ($payroll->status === PayrollStatus::Approved) {
                 return $payroll;
             }
+
+            $this->syncOpenAdvanceChain($payroll);
 
             $payroll->update([
                 'status' => PayrollStatus::Approved,
@@ -204,6 +408,115 @@ class PayrollService
         } else {
             Revenue::create($attributes);
         }
+    }
+
+    private function syncOpenAdvanceChain(Payroll $payroll): void
+    {
+        $current = $payroll;
+
+        while ($current && $current->status === PayrollStatus::Draft) {
+            $this->applyAutomaticAdvances($current);
+
+            $year = $current->year;
+            $month = $current->month;
+
+            $current = Payroll::query()
+                ->where(function ($query) use ($year, $month): void {
+                    $query->where('year', '>', $year)
+                        ->orWhere(function ($query) use ($year, $month): void {
+                            $query->where('year', $year)->where('month', '>', $month);
+                        });
+                })
+                ->orderBy('year')
+                ->orderBy('month')
+                ->first();
+        }
+    }
+
+    private function applyAutomaticAdvances(Payroll $payroll): void
+    {
+        if ($payroll->status !== PayrollStatus::Draft) {
+            return;
+        }
+
+        $expenses = Expense::query()
+            ->forTargetMonth($payroll->year, $payroll->month)
+            ->where('category', ExpenseCategory::Advances)
+            ->whereNotNull('staff_id')
+            ->selectRaw('staff_id, SUM(amount) as total')
+            ->groupBy('staff_id')
+            ->pluck('total', 'staff_id')
+            ->map(fn ($total): float => round((float) $total, 2));
+
+        foreach ($payroll->items()->get() as $item) {
+            $carryIn = $this->previousAdvanceCarry($item, $payroll);
+            $newAdvances = $expenses[(int) $item->staff_id] ?? 0.0;
+            $due = round($carryIn + (float) $newAdvances, 2);
+
+            if ($due <= 0) {
+                if (! $item->advances_auto) {
+                    continue;
+                }
+
+                $item->forceFill([
+                    'advances' => 0,
+                    'advances_auto' => false,
+                    'advance_carry_in' => 0,
+                    'advance_carry_out' => 0,
+                    'net_salary' => $this->netSalary([
+                        'base_salary' => $item->base_salary,
+                        'bonus' => $item->bonus,
+                        'other_additions' => $item->other_additions,
+                        'advances' => 0,
+                        'cafeteria_deduction' => $item->cafeteria_deduction,
+                        'absence_deduction' => $item->absence_deduction,
+                        'other_deductions' => $item->other_deductions,
+                    ]),
+                ])->save();
+
+                continue;
+            }
+
+            $available = max(0.0, round(
+                (float) $item->base_salary
+                + (float) $item->bonus
+                + (float) $item->other_additions
+                - (float) $item->cafeteria_deduction
+                - (float) $item->absence_deduction
+                - (float) $item->other_deductions,
+                2,
+            ));
+
+            $deducted = round(min($due, $available), 2);
+            $carryOut = round($due - $deducted, 2);
+
+            $item->forceFill([
+                'advances' => $deducted,
+                'advances_auto' => true,
+                'advance_carry_in' => $carryIn,
+                'advance_carry_out' => $carryOut,
+                'net_salary' => round($available - $deducted, 2),
+            ])->save();
+        }
+    }
+
+    private function previousAdvanceCarry(PayrollItem $item, Payroll $payroll): float
+    {
+        $carry = PayrollItem::query()
+            ->join('payrolls', 'payrolls.id', '=', 'payroll_items.payroll_id')
+            ->where('payroll_items.staff_id', $item->staff_id)
+            ->where(function ($query) use ($payroll): void {
+                $query->where('payrolls.year', '<', $payroll->year)
+                    ->orWhere(function ($query) use ($payroll): void {
+                        $query->where('payrolls.year', $payroll->year)
+                            ->where('payrolls.month', '<', $payroll->month);
+                    });
+            })
+            ->orderByDesc('payrolls.year')
+            ->orderByDesc('payrolls.month')
+            ->value('payroll_items.advance_carry_out');
+
+        return round((float) $carry, 2);
     }
 
     private function sumMoney(Collection $values): string

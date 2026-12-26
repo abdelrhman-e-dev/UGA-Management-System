@@ -280,6 +280,8 @@ class DirectorExportService
         $this->writeKeyValueRows($sheet, 4, [
             ['الحالة', $payroll['status'], '@'],
             ['عدد الموظفين', $payroll['items_count'], '0'],
+            ['إجمالي المستحقات', $payroll['gross_total'], '#,##0.00'],
+            ['السلف المخصومة', $payroll['advances_total'], '#,##0.00'],
             ['إجمالي الصافي', $payroll['net_total'], '#,##0.00'],
             ['الأساسي', $payroll['base_total'], '#,##0.00'],
             ['البدلات', $payroll['bonus_total'] + $payroll['additions_total'], '#,##0.00'],

@@ -7,7 +7,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\PlayerStatus;
 use App\Enums\RevenueType;
 use App\Models\Expense;
-use App\Models\Payroll;
 use App\Models\Player;
 use App\Models\Revenue;
 use App\Models\Staff;
@@ -272,36 +271,7 @@ class DirectorReportService
 
     public function payroll(int $year, int $month): array
     {
-        $payroll = Payroll::query()
-            ->withSum('items', 'net_salary')
-            ->withSum('items', 'base_salary')
-            ->withSum('items', 'bonus')
-            ->withSum('items', 'other_additions')
-            ->withSum('items', 'absence_deduction')
-            ->withSum('items', 'other_deductions')
-            ->withSum('items', 'advances')
-            ->withSum('items', 'cafeteria_deduction')
-            ->withCount('items')
-            ->where('year', $year)
-            ->where('month', $month)
-            ->first();
-
-        $deductions = (float) ($payroll?->items_sum_absence_deduction ?? 0)
-            + (float) ($payroll?->items_sum_other_deductions ?? 0)
-            + (float) ($payroll?->items_sum_advances ?? 0)
-            + (float) ($payroll?->items_sum_cafeteria_deduction ?? 0);
-
-        return [
-            'exists' => $payroll !== null,
-            'status' => $payroll?->status?->getLabel() ?? 'لا يوجد كشف',
-            'status_value' => $payroll?->status?->value,
-            'items_count' => $payroll?->items_count ?? 0,
-            'net_total' => (float) ($payroll?->items_sum_net_salary ?? 0),
-            'base_total' => (float) ($payroll?->items_sum_base_salary ?? 0),
-            'bonus_total' => (float) ($payroll?->items_sum_bonus ?? 0),
-            'additions_total' => (float) ($payroll?->items_sum_other_additions ?? 0),
-            'deductions_total' => $deductions,
-        ];
+        return app(PayrollService::class)->monthSummary($year, $month);
     }
 
     public function yearlyTable(int $year): array
