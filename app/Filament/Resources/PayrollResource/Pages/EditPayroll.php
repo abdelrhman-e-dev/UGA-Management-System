@@ -34,6 +34,22 @@ class EditPayroll extends EditRecord
 
                     $this->redirect(static::getUrl(['record' => $this->record]));
                 }),
+            Actions\Action::make('sync_postings')
+                ->label('إعادة ترحيل القيود المالية')
+                ->icon('heroicon-o-arrow-path')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalHeading('إعادة ترحيل القيود المالية')
+                ->modalDescription('سيتم إنشاء أو تحديث مصروف الرواتب وإيراد مسحوبات الكافيتريا المرتبطين بهذا الكشف دون تكرار. لا يتغير إجمالي الكشف أو حالة الاعتماد.')
+                ->visible(fn (): bool => $this->record->status === PayrollStatus::Approved)
+                ->action(function (): void {
+                    app(PayrollService::class)->syncApprovedPostings($this->record);
+
+                    Notification::make()
+                        ->success()
+                        ->title('تمت مزامنة القيود المالية بنجاح')
+                        ->send();
+                }),
             Actions\DeleteAction::make()
                 ->visible(fn (): bool => $this->record->status === PayrollStatus::Draft),
         ];

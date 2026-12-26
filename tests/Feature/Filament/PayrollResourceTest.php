@@ -143,4 +143,73 @@ class PayrollResourceTest extends TestCase
         $this->assertSame('4800.00', Expense::sole()->amount);
         $this->assertSame('200.00', Revenue::sole()->amount);
     }
+
+    public function test_sync_postings_action_is_only_available_for_approved_payrolls(): void
+    {
+        Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->assertActionHidden('sync_postings');
+
+        (new PayrollService)->approve($payroll);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->assertActionVisible('sync_postings');
+    }
+
+    public function test_sync_postings_action_recreates_missing_postings(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $payroll->items()->firstWhere('staff_id', $staff->id)->update([
+            'cafeteria_deduction' => 200,
+            'net_salary' => 4800,
+        ]);
+        $payroll = $service->approve($payroll);
+
+        Expense::query()->delete();
+        Revenue::query()->delete();
+
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertDatabaseCount('revenues', 0);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->callAction('sync_postings')
+            ->assertHasNoActionErrors();
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('4800.00', Expense::sole()->amount);
+        $this->assertSame($payroll->id, Expense::sole()->payroll_id);
+        $this->assertSame('200.00', Revenue::sole()->amount);
+        $this->assertSame($payroll->id, Revenue::sole()->payroll_id);
+    }
+
+    public function test_sync_postings_action_does_not_duplicate_existing_postings(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $payroll->items()->firstWhere('staff_id', $staff->id)->update([
+            'cafeteria_deduction' => 200,
+            'net_salary' => 4800,
+        ]);
+        $payroll = $service->approve($payroll);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->callAction('sync_postings')
+            ->assertHasNoActionErrors()
+            ->callAction('sync_postings')
+            ->assertHasNoActionErrors();
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('4800.00', Expense::sole()->amount);
+        $this->assertSame('200.00', Revenue::sole()->amount);
+    }
 }
