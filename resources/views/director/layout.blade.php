@@ -662,5 +662,6 @@
             applyTheme(currentTheme());
         })();
     </script>
+    @stack('scripts')
 </body>
 </html>

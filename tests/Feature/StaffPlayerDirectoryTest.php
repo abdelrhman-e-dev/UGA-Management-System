@@ -15,98 +15,33 @@ class StaffPlayerDirectoryTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_can_view_player_directory_without_amounts(): void
+    public function test_guest_can_view_player_directory_without_payment_status_or_amounts(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 15, 12));
 
         $team = $this->createTeam('Team One');
         $group = $this->createGroup($team);
-
-        $paid = $this->createPlayer($group, 'Paid Player', '01011111111');
-        $this->createSubscription($paid, 2026, 12, '1234.56', '1234.56');
-
-        $unpaid = $this->createPlayer($group, 'Partial Player', '01022222222');
-        $this->createSubscription($unpaid, 2026, 12, '987.65', '100');
+        $player = $this->createPlayer($group, 'Directory Player', '01011111111');
+        $this->createSubscription($player, 2026, 12, '1234.56', '1234.56');
 
         $this->get('/staff/players')
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertSee('بيانات اللاعبين')
-            ->assertSee('مدفوع')
-            ->assertSee('غير مدفوع')
-            ->assertSee('Paid Player')
-            ->assertSee('Partial Player')
+            ->assertSee('Directory Player')
             ->assertSee('Team One')
             ->assertSee('01011111111')
-            ->assertSee('01022222222')
+            ->assertSee('إضافة لاعب')
+            ->assertSee('تعديل')
             ->assertSee('name="robots" content="noindex, nofollow"', false)
-            ->assertSeeInOrder(['اسم اللاعب', 'الفريق', 'حالة السداد', 'هاتف ولي الأمر'])
+            ->assertSeeInOrder(['اسم اللاعب', 'الفريق', 'هاتف ولي الأمر', 'إجراءات'])
+            ->assertDontSee('حالة السداد')
+            ->assertDontSee('>مدفوع<', false)
+            ->assertDontSee('غير مدفوع')
+            ->assertDontSee('status-badge')
             ->assertDontSee('1234.56')
             ->assertDontSee('1,234.56')
-            ->assertDontSee('987.65')
-            ->assertDontSee('887.65')
             ->assertDontSee('قيمة الاشتراك');
-    }
-
-    public function test_all_player_statuses_are_listed_and_partial_or_missing_subscriptions_are_unpaid(): void
-    {
-        $this->travelTo(Carbon::create(2026, 12, 15, 12));
-
-        $team = $this->createTeam('Team Statuses');
-        $group = $this->createGroup($team);
-
-        $activePaid = $this->createPlayer($group, 'Active Paid', '01010000001');
-        $this->createSubscription($activePaid, 2026, 12, 500, 500);
-
-        $suspendedPaid = $this->createPlayer($group, 'Suspended Paid', '01010000002', PlayerStatus::Suspended);
-        $this->createSubscription($suspendedPaid, 2026, 12, 500, 500);
-
-        $activePartial = $this->createPlayer($group, 'Active Partial', '01010000003');
-        $this->createSubscription($activePartial, 2026, 12, 500, 100);
-
-        $expiredNoSubscription = $this->createPlayer($group, 'Expired No Subscription', '01010000004', PlayerStatus::Expired);
-
-        $this->get('/staff/players')
-            ->assertOk()
-            ->assertSee('Active Paid')
-            ->assertSee('Suspended Paid')
-            ->assertSee('Active Partial')
-            ->assertSee('Expired No Subscription')
-            ->assertSeeInOrder(['Active Paid', 'Team Statuses', 'status-badge paid">مدفوع', '01010000001'], false)
-            ->assertSeeInOrder(['Suspended Paid', 'status-badge paid">مدفوع', '01010000002'], false)
-            ->assertSeeInOrder(['Active Partial', 'status-badge unpaid">غير مدفوع', '01010000003'], false)
-            ->assertSeeInOrder(['Expired No Subscription', 'status-badge unpaid">غير مدفوع', '01010000004'], false);
-    }
-
-    public function test_unpaid_filter_uses_current_month_fully_paid_status(): void
-    {
-        $this->travelTo(Carbon::create(2026, 12, 15, 12));
-
-        $team = $this->createTeam('Team Current Month');
-        $group = $this->createGroup($team);
-
-        $discountedPaid = $this->createPlayer($group, 'Discounted Paid');
-        $this->createSubscription($discountedPaid, 2026, 12, 500, 400, 100);
-
-        $discountOnlyPaid = $this->createPlayer($group, 'Discount Only Paid');
-        $this->createSubscription($discountOnlyPaid, 2026, 12, 500, 0, 500);
-
-        $overpaid = $this->createPlayer($group, 'Overpaid Player');
-        $this->createSubscription($overpaid, 2026, 12, 500, 600);
-
-        $partialCurrent = $this->createPlayer($group, 'Partial Current Player');
-        $this->createSubscription($partialCurrent, 2026, 12, 500, 100);
-
-        $previousMonthOnly = $this->createPlayer($group, 'Previous Month Only Paid');
-        $this->createSubscription($previousMonthOnly, 2026, 11, 500, 500);
-
-        $this->get('/staff/players?unpaid=1')
-            ->assertOk()
-            ->assertSee('Partial Current Player')
-            ->assertSee('Previous Month Only Paid')
-            ->assertDontSee('Discounted Paid')
-            ->assertDontSee('Discount Only Paid')
-            ->assertDontSee('Overpaid Player');
     }
 
     public function test_search_matches_player_name_or_team_name(): void
@@ -132,7 +67,7 @@ class StaffPlayerDirectoryTest extends TestCase
             ->assertDontSee('Omar Hassan');
     }
 
-    public function test_team_and_unpaid_filters_can_be_used_together(): void
+    public function test_team_filter_returns_only_players_from_the_selected_team(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 15, 12));
 
@@ -141,34 +76,16 @@ class StaffPlayerDirectoryTest extends TestCase
         $firstGroup = $this->createGroup($firstTeam);
         $secondGroup = $this->createGroup($secondTeam);
 
-        $paidFirst = $this->createPlayer($firstGroup, 'Paid First');
-        $this->createSubscription($paidFirst, 2026, 12, 500, 500);
-
-        $unpaidFirst = $this->createPlayer($firstGroup, 'Unpaid First');
-        $this->createSubscription($unpaidFirst, 2026, 12, 500, 100);
-
-        $unpaidSecond = $this->createPlayer($secondGroup, 'Unpaid Second');
+        $this->createPlayer($firstGroup, 'First Team Player');
+        $this->createPlayer($secondGroup, 'Second Team Player');
 
         $this->get('/staff/players?team='.$firstTeam->id)
             ->assertOk()
-            ->assertSee('Paid First')
-            ->assertSee('Unpaid First')
-            ->assertDontSee('Unpaid Second');
-
-        $this->get('/staff/players?unpaid=1')
-            ->assertOk()
-            ->assertSee('Unpaid First')
-            ->assertSee('Unpaid Second')
-            ->assertDontSee('Paid First');
-
-        $this->get('/staff/players?team='.$firstTeam->id.'&unpaid=1')
-            ->assertOk()
-            ->assertSee('Unpaid First')
-            ->assertDontSee('Paid First')
-            ->assertDontSee('Unpaid Second');
+            ->assertSee('First Team Player')
+            ->assertDontSee('Second Team Player');
     }
 
-    public function test_pagination_preserves_search_team_and_unpaid_filters(): void
+    public function test_pagination_preserves_search_and_team_filters(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 15, 12));
 
@@ -182,7 +99,6 @@ class StaffPlayerDirectoryTest extends TestCase
         $query = http_build_query([
             'q' => 'Pagination',
             'team' => $team->id,
-            'unpaid' => 1,
         ]);
 
         $this->get('/staff/players?'.$query)
@@ -191,13 +107,227 @@ class StaffPlayerDirectoryTest extends TestCase
             ->assertDontSee('Pagination Player 26')
             ->assertSee('page=2', false)
             ->assertSee('q=Pagination', false)
-            ->assertSee('team='.$team->id, false)
-            ->assertSee('unpaid=1', false);
+            ->assertSee('team='.$team->id, false);
 
         $this->get('/staff/players?'.$query.'&page=2')
             ->assertOk()
             ->assertSee('Pagination Player 26')
             ->assertDontSee('Pagination Player 01');
+    }
+
+    public function test_guest_can_open_create_page_with_all_player_fields(): void
+    {
+        $this->get('/staff/players/create')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('إضافة لاعب')
+            ->assertSee('اسم اللاعب')
+            ->assertSee('هاتف اللاعب')
+            ->assertSee('هاتف ولي الأمر')
+            ->assertSee('هاتف ولي الأمر 2')
+            ->assertSee('الحالة')
+            ->assertSee('الفريق')
+            ->assertSee('المجموعة التدريبية')
+            ->assertSee('name="training_group_id"', false)
+            ->assertSee('type="tel"', false);
+    }
+
+    public function test_guest_can_create_player_with_all_data_and_current_month_subscription(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12));
+
+        $team = $this->createTeam('Creation Team');
+        $group = $this->createGroup($team, 'Creation Group');
+
+        $this->post('/staff/players', [
+            'full_name' => 'New Complete Player',
+            'phone' => '01012345678',
+            'guardian_phone' => '01098765432',
+            'guardian_phone_2' => '01111111111',
+            'status' => PlayerStatus::Suspended->value,
+            'team_id' => $team->id,
+            'training_group_id' => $group->id,
+        ])
+            ->assertRedirect(route('staff.players.index'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'تم إضافة اللاعب بنجاح.');
+
+        $player = Player::query()->sole();
+
+        $this->assertStringStartsWith('P-', $player->code);
+        $this->assertSame('New Complete Player', $player->full_name);
+        $this->assertSame('01012345678', $player->phone);
+        $this->assertSame('01098765432', $player->guardian_phone);
+        $this->assertSame('01111111111', $player->guardian_phone_2);
+        $this->assertSame(PlayerStatus::Suspended, $player->status);
+        $this->assertSame($group->id, $player->training_group_id);
+
+        $subscription = Subscription::query()->sole();
+
+        $this->assertSame($player->id, $subscription->player_id);
+        $this->assertSame($group->id, $subscription->training_group_id);
+        $this->assertSame(2026, $subscription->year);
+        $this->assertSame(12, $subscription->month);
+        $this->assertSame('500.00', $subscription->required_amount);
+        $this->assertSame('0.00', $subscription->paid_amount);
+        $this->assertSame('0.00', $subscription->discount_amount);
+        $this->assertSame('500.00', $subscription->arrears_amount);
+
+        $this->get('/staff/players')
+            ->assertOk()
+            ->assertSee('New Complete Player')
+            ->assertSee('Creation Team');
+    }
+
+    public function test_guest_can_create_player_without_team_or_group(): void
+    {
+        $this->post('/staff/players', [
+            'full_name' => 'No Group Player',
+            'guardian_phone' => '01044444444',
+            'status' => PlayerStatus::Active->value,
+        ])
+            ->assertRedirect(route('staff.players.index'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'تم إضافة اللاعب بنجاح.');
+
+        $player = Player::query()->sole();
+
+        $this->assertSame('No Group Player', $player->full_name);
+        $this->assertSame(PlayerStatus::Active, $player->status);
+        $this->assertNull($player->training_group_id);
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    public function test_create_player_validates_required_fields_status_and_team_group_pairing(): void
+    {
+        $firstTeam = $this->createTeam('Validation Team One');
+        $secondTeam = $this->createTeam('Validation Team Two');
+        $firstGroup = $this->createGroup($firstTeam);
+        $secondGroup = $this->createGroup($secondTeam);
+
+        $this->post('/staff/players', [
+            'full_name' => '',
+            'guardian_phone' => '',
+            'status' => PlayerStatus::Active->value,
+        ])->assertSessionHasErrors(['full_name', 'guardian_phone']);
+
+        $this->post('/staff/players', [
+            'full_name' => 'Mismatched Player',
+            'guardian_phone' => '01055555555',
+            'status' => PlayerStatus::Active->value,
+            'team_id' => $firstTeam->id,
+            'training_group_id' => $secondGroup->id,
+        ])->assertSessionHasErrors('training_group_id');
+
+        $this->post('/staff/players', [
+            'full_name' => 'Team Without Group',
+            'guardian_phone' => '01055555555',
+            'status' => PlayerStatus::Active->value,
+            'team_id' => $firstTeam->id,
+        ])->assertSessionHasErrors('training_group_id');
+
+        $this->post('/staff/players', [
+            'full_name' => 'Group Without Team',
+            'guardian_phone' => '01055555555',
+            'status' => PlayerStatus::Active->value,
+            'training_group_id' => $firstGroup->id,
+        ])->assertSessionHasErrors('team_id');
+
+        $this->post('/staff/players', [
+            'full_name' => 'Invalid Status Player',
+            'guardian_phone' => '01055555555',
+            'status' => 'invalid-status',
+        ])->assertSessionHasErrors('status');
+
+        $this->assertDatabaseCount('players', 0);
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    public function test_guest_can_open_edit_page_with_only_name_and_guardian_phone_fields(): void
+    {
+        $team = $this->createTeam('Edit Team');
+        $group = $this->createGroup($team);
+        $player = $this->createPlayer($group, 'Player Before Edit', '01012121212');
+
+        $this->get('/staff/players/'.$player->id.'/edit')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('تعديل بيانات اللاعب')
+            ->assertSee('Player Before Edit')
+            ->assertSee('01012121212')
+            ->assertSee('حفظ التعديلات')
+            ->assertSee('name="full_name"', false)
+            ->assertSee('name="guardian_phone"', false)
+            ->assertDontSee('name="phone"', false)
+            ->assertDontSee('name="guardian_phone_2"', false)
+            ->assertDontSee('name="status"', false)
+            ->assertDontSee('name="training_group_id"', false)
+            ->assertDontSee('name="team_id"', false);
+    }
+
+    public function test_guest_can_update_only_name_and_guardian_phone(): void
+    {
+        $team = $this->createTeam('Edit Team');
+        $group = $this->createGroup($team);
+        $player = $this->createPlayer($group, 'Player Before Edit', '01012121212');
+        $player->update([
+            'phone' => '01000000001',
+            'guardian_phone_2' => '01000000002',
+            'status' => PlayerStatus::Suspended,
+        ]);
+        $originalCode = $player->code;
+
+        $this->put('/staff/players/'.$player->id, [
+            'full_name' => 'Player After Edit',
+            'guardian_phone' => '01099999999',
+            'phone' => '01077777777',
+            'guardian_phone_2' => '01088888888',
+            'status' => PlayerStatus::Expired->value,
+            'team_id' => null,
+            'training_group_id' => null,
+            'code' => 'HACKED',
+        ])
+            ->assertRedirect(route('staff.players.index'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'تم تحديث بيانات اللاعب بنجاح.');
+
+        $player->refresh();
+
+        $this->assertSame('Player After Edit', $player->full_name);
+        $this->assertSame('01099999999', $player->guardian_phone);
+        $this->assertSame('01000000001', $player->phone);
+        $this->assertSame('01000000002', $player->guardian_phone_2);
+        $this->assertSame(PlayerStatus::Suspended, $player->status);
+        $this->assertSame($group->id, $player->training_group_id);
+        $this->assertSame($originalCode, $player->code);
+    }
+
+    public function test_update_player_validates_name_and_guardian_phone(): void
+    {
+        $team = $this->createTeam('Edit Validation Team');
+        $group = $this->createGroup($team);
+        $player = $this->createPlayer($group, 'Original Name', '01012121212');
+
+        $this->from('/staff/players/'.$player->id.'/edit')
+            ->put('/staff/players/'.$player->id, [
+                'full_name' => '',
+                'guardian_phone' => '',
+            ])
+            ->assertRedirect('/staff/players/'.$player->id.'/edit')
+            ->assertSessionHasErrors(['full_name', 'guardian_phone']);
+
+        $this->from('/staff/players/'.$player->id.'/edit')
+            ->put('/staff/players/'.$player->id, [
+                'full_name' => str_repeat('a', 256),
+                'guardian_phone' => str_repeat('1', 21),
+            ])
+            ->assertRedirect('/staff/players/'.$player->id.'/edit')
+            ->assertSessionHasErrors(['full_name', 'guardian_phone']);
+
+        $player->refresh();
+
+        $this->assertSame('Original Name', $player->full_name);
+        $this->assertSame('01012121212', $player->guardian_phone);
     }
 
     private function createTeam(string $name): Team

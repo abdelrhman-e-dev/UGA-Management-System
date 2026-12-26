@@ -12,6 +12,16 @@ Route::get('/', function () {
 
 Route::get('/staff/players', [StaffPlayerDirectoryController::class, 'index'])
     ->name('staff.players.index');
+Route::get('/staff/players/create', [StaffPlayerDirectoryController::class, 'create'])
+    ->name('staff.players.create');
+Route::post('/staff/players', [StaffPlayerDirectoryController::class, 'store'])
+    ->middleware('throttle:30,1')
+    ->name('staff.players.store');
+Route::get('/staff/players/{player}/edit', [StaffPlayerDirectoryController::class, 'edit'])
+    ->name('staff.players.edit');
+Route::put('/staff/players/{player}', [StaffPlayerDirectoryController::class, 'update'])
+    ->middleware('throttle:30,1')
+    ->name('staff.players.update');
 
 Route::prefix('director-report')->name('director.')->group(function (): void {
     Route::get('/login', [DirectorPortalController::class, 'showLogin'])->name('login');
