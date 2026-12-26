@@ -5,8 +5,8 @@ namespace App\Filament\Widgets;
 use App\Enums\ExpenseCategory;
 use App\Enums\PayrollStatus;
 use App\Models\Expense;
-use App\Models\Payroll;
 use App\Models\Revenue;
+use App\Services\PayrollService;
 use App\Services\SubscriptionRevenueService;
 use App\Support\Months;
 use Filament\Widgets\StatsOverviewWidget;
@@ -45,17 +45,13 @@ class FinanceStatsOverview extends StatsOverviewWidget
         $operatingExpenses = $expenses - $salaryExpenses;
         $net = $income - $expenses;
 
-        $payroll = Payroll::query()
-            ->withSum('items', 'net_salary')
-            ->withCount('items')
-            ->where('year', $year)
-            ->where('month', $month)
-            ->first();
+        $payrollSummary = app(PayrollService::class)->monthSummary($year, $month);
+        $payrollStatus = $payrollSummary['exists']
+            ? $payrollSummary['status'].' - '.$payrollSummary['items_count'].' موظف'
+            : $payrollSummary['status'];
+        $payrollStatusValue = PayrollStatus::tryFrom((string) $payrollSummary['status_value']);
 
-        $payrollTotal = (float) ($payroll?->items_sum_net_salary ?? 0);
-        $payrollStatus = $payroll?->status?->getLabel() ?? 'لا يوجد كشف';
-
-        $payrollColor = match ($payroll?->status) {
+        $payrollColor = match ($payrollStatusValue) {
             PayrollStatus::Approved => 'success',
             PayrollStatus::Draft => 'warning',
             default => 'gray',
@@ -74,10 +70,18 @@ class FinanceStatsOverview extends StatsOverviewWidget
                 ->description('الإيرادات - المصروفات')
                 ->descriptionIcon($net >= 0 ? 'heroicon-m-check-circle' : 'heroicon-m-x-circle')
                 ->color($net >= 0 ? 'success' : 'danger'),
-            Stat::make('رواتب '.Months::options()[$month], $this->money($payrollTotal))
-                ->description($payroll ? $payrollStatus.' - '.$payroll->items_count.' موظف' : $payrollStatus)
+            Stat::make('إجمالي رواتب '.Months::options()[$month], $this->money($payrollSummary['gross_total']))
+                ->description($payrollStatus)
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color($payrollColor),
+            Stat::make('السلف المخصومة من الرواتب', $this->money($payrollSummary['advances_total']))
+                ->description('تُخصم تلقائياً من مصروفات سلف وعهد')
+                ->descriptionIcon('heroicon-m-arrow-uturn-left')
+                ->color($payrollSummary['advances_total'] > 0 ? 'warning' : 'gray'),
+            Stat::make('صافي رواتب '.Months::options()[$month], $this->money($payrollSummary['net_total']))
+                ->description('بعد السلف والخصومات')
+                ->descriptionIcon('heroicon-m-check-circle')
+                ->color('success'),
         ];
     }
 
