@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\DirectorExportController;
 use App\Http\Controllers\DirectorPortalController;
+use App\Http\Controllers\PayrollExportController;
 use App\Http\Controllers\StaffPlayerDirectoryController;
+use App\Http\Middleware\EnsureAdminPanelAccess;
 use App\Http\Middleware\EnsureDirectorAuthenticated;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +24,20 @@ Route::get('/staff/players/{player}/edit', [StaffPlayerDirectoryController::clas
 Route::put('/staff/players/{player}', [StaffPlayerDirectoryController::class, 'update'])
     ->middleware('throttle:30,1')
     ->name('staff.players.update');
+
+Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin/payrolls')->name('admin.payrolls.')->group(function (): void {
+    Route::get('/{payroll}/export/pdf', [PayrollExportController::class, 'payrollPdf'])
+        ->name('export.pdf');
+    Route::get('/{payroll}/export/excel', [PayrollExportController::class, 'payrollExcel'])
+        ->name('export.excel');
+});
+
+Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin/staff')->name('admin.staff.')->group(function (): void {
+    Route::get('/{staff}/statement/export/pdf', [PayrollExportController::class, 'statementPdf'])
+        ->name('statement.export.pdf');
+    Route::get('/{staff}/statement/export/excel', [PayrollExportController::class, 'statementExcel'])
+        ->name('statement.export.excel');
+});
 
 Route::prefix('director-report')->name('director.')->group(function (): void {
     Route::get('/login', [DirectorPortalController::class, 'showLogin'])->name('login');
