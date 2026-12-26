@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Filament\Resources\ExpenseResource\Pages;
 use App\Models\Expense;
+use App\Services\PayrollService;
 use App\Support\Months;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -73,11 +74,15 @@ class ExpenseResource extends Resource
                         Forms\Components\Select::make('staff_id')
                             ->label(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Private
                                 ? 'المدرب (اختياري)'
-                                : 'الموظف (اختياري)')
+                                : 'الموظف')
                             ->relationship('staff', 'name')
                             ->searchable()
                             ->preload()
                             ->prefixIcon('heroicon-o-user')
+                            ->required(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances)
+                            ->helperText(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances
+                                ? 'تُخصم السلف تلقائياً من مرتب الموظف في شهر الاحتساب.'
+                                : null)
                             ->visible(fn (Get $get) => in_array(self::categoryOf($get('category')), [ExpenseCategory::Advances, ExpenseCategory::Private], true)),
                     ]),
                 Forms\Components\Section::make('شهر احتساب المصروف')
@@ -98,7 +103,10 @@ class ExpenseResource extends Resource
                             ->options(Months::options())
                             ->default(now()->month)
                             ->required()
-                            ->prefixIcon('heroicon-o-calendar-days'),
+                            ->prefixIcon('heroicon-o-calendar-days')
+                            ->helperText(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances
+                                ? 'يُخصم السلف كاملاً من مرتب هذا الشهر، ويُرحّل المتبقي للشهر التالي.'
+                                : null),
                     ]),
                 Forms\Components\Section::make('الوصف')
                     ->icon('heroicon-o-document-text')
@@ -222,9 +230,9 @@ class ExpenseResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
-                    ->visible(fn (Expense $record) => $record->payroll_id === null),
+                    ->visible(fn (Expense $record) => self::canModify($record)),
                 Tables\Actions\DeleteAction::make()
-                    ->visible(fn (Expense $record) => $record->payroll_id === null),
+                    ->visible(fn (Expense $record) => self::canModify($record)),
             ])
             ->defaultSort('expense_date', 'desc');
     }
@@ -237,6 +245,22 @@ class ExpenseResource extends Resource
     private static function methodOf(mixed $state): ?PaymentMethod
     {
         return $state instanceof PaymentMethod ? $state : PaymentMethod::tryFrom((string) $state);
+    }
+
+    private static function canModify(Expense $record): bool
+    {
+        if ($record->payroll_id !== null) {
+            return false;
+        }
+
+        if ($record->category === ExpenseCategory::Advances) {
+            return ! app(PayrollService::class)->isMonthApproved(
+                $record->resolvedTargetYear(),
+                $record->resolvedTargetMonth(),
+            );
+        }
+
+        return true;
     }
 
     public static function getPages(): array

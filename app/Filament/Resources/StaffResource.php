@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\CoachRole;
 use App\Filament\Concerns\ConfiguresAdminTable;
+use App\Filament\Pages\StaffPayrollStatement;
 use App\Filament\Resources\StaffResource\Pages;
 use App\Models\JobGrade;
 use App\Models\Staff;
@@ -242,6 +243,10 @@ class StaffResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('payroll_statement')
+                    ->label('كشف المرتبات')
+                    ->icon('heroicon-o-document-text')
+                    ->url(fn (Staff $record): string => StaffPayrollStatement::getUrl(['staff_id' => $record->getKey()])),
                 DeletionGuard::configureDeleteAction(Tables\Actions\DeleteAction::make())
                     ->modalHeading('حذف الموظف')
                     ->modalDescription('هل أنت متأكد من حذف هذا الموظف؟ لا يمكن التراجع عن هذا الإجراء.')

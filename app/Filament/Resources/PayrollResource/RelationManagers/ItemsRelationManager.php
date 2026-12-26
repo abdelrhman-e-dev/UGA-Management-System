@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PayrollResource\RelationManagers;
 
+use App\Enums\PayrollStatus;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Models\PayrollItem;
 use App\Services\PayrollService;
@@ -114,6 +115,11 @@ class ItemsRelationManager extends RelationManager
                             ->default(0)
                             ->minValue(0)
                             ->suffix('ج.م')
+                            ->disabled(fn (?PayrollItem $record): bool => (bool) $record?->advances_auto)
+                            ->dehydrated(fn (?PayrollItem $record): bool => ! $record?->advances_auto)
+                            ->helperText(fn (?PayrollItem $record): string => $record?->advances_auto
+                                ? 'تُخصم تلقائياً من مصروفات «سلف وعهد» المرتبطة بالموظف. المرحّل من الشهر السابق: '.number_format((float) $record->advance_carry_in, 2).' ج.م، والمرحّل للشهر التالي: '.number_format((float) $record->advance_carry_out, 2).' ج.م.'
+                                : 'سلف يدوية غير مرتبطة بمصروفات «سلف وعهد».')
                             ->live(onBlur: true)
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::recalculateNet($get, $set)),
                         Forms\Components\TextInput::make('cafeteria_deduction')
@@ -197,6 +203,21 @@ class ItemsRelationManager extends RelationManager
                     ->money('EGP')
                     ->alignEnd()
                     ->state(fn (PayrollItem $record): float => (float) $record->advances + (float) $record->cafeteria_deduction + (float) $record->absence_deduction + (float) $record->other_deductions),
+                Tables\Columns\TextColumn::make('advances')
+                    ->label('السلف المخصومة')
+                    ->money('EGP')
+                    ->alignEnd()
+                    ->state(fn (PayrollItem $record): float => (float) $record->advances),
+                Tables\Columns\TextColumn::make('advance_carry_in')
+                    ->label('سلف مرحّلة من السابق')
+                    ->money('EGP')
+                    ->alignEnd()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('advance_carry_out')
+                    ->label('سلف مرحّلة للشهر التالي')
+                    ->money('EGP')
+                    ->alignEnd()
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('absence_days')
                     ->label('أيام الغياب')
                     ->numeric()
@@ -221,25 +242,34 @@ class ItemsRelationManager extends RelationManager
             ->emptyStateIcon('heroicon-o-calculator')
             ->headerActions([
                 Tables\Actions\CreateAction::make()
-                    ->after(fn () => $this->syncApprovedPostings()),
+                    ->after(fn () => $this->syncAfterChange()),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
-                    ->after(fn () => $this->syncApprovedPostings()),
+                    ->after(fn () => $this->syncAfterChange()),
                 Tables\Actions\DeleteAction::make()
-                    ->after(fn () => $this->syncApprovedPostings()),
+                    ->after(fn () => $this->syncAfterChange()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
-                        ->after(fn () => $this->syncApprovedPostings()),
+                        ->after(fn () => $this->syncAfterChange()),
                 ]),
             ]);
     }
 
-    private function syncApprovedPostings(): void
+    private function syncAfterChange(): void
     {
-        app(PayrollService::class)->syncApprovedPostings($this->getOwnerRecord());
+        $payroll = $this->getOwnerRecord();
+        $service = app(PayrollService::class);
+
+        if ($payroll->status === PayrollStatus::Approved) {
+            $service->syncApprovedPostings($payroll);
+
+            return;
+        }
+
+        $service->syncAutomaticAdvancesForDraft($payroll);
     }
 
     private static function recalculateAbsence(Get $get, Set $set): void
