@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['type', 'player_id', 'amount', 'payment_method', 'revenue_date', 'notes'])]
+#[Fillable(['type', 'player_id', 'payroll_id', 'amount', 'payment_method', 'revenue_date', 'notes'])]
 class Revenue extends Model
 {
     use HasFactory;
@@ -27,5 +27,10 @@ class Revenue extends Model
     public function player(): BelongsTo
     {
         return $this->belongsTo(Player::class);
+    }
+
+    public function payroll(): BelongsTo
+    {
+        return $this->belongsTo(Payroll::class);
     }
 }

@@ -6,6 +6,9 @@ use App\Enums\PayrollStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\PayrollResource\Pages\EditPayroll;
 use App\Filament\Resources\PayrollResource\Pages\ListPayrolls;
+use App\Filament\Resources\PayrollResource\RelationManagers\ItemsRelationManager;
+use App\Models\Expense;
+use App\Models\Revenue;
 use App\Models\Staff;
 use App\Models\User;
 use App\Services\PayrollService;
@@ -85,5 +88,59 @@ class PayrollResourceTest extends TestCase
         ]);
         $this->assertDatabaseCount('expenses', 1);
         $this->assertDatabaseCount('revenues', 1);
+    }
+
+    public function test_an_approved_payroll_and_its_items_remain_editable(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $item = $payroll->items()->firstWhere('staff_id', $staff->id);
+
+        $item->update([
+            'cafeteria_deduction' => 100,
+            'net_salary' => 4900,
+        ]);
+
+        $payroll = $service->approve($payroll);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->assertSee('حفظ التغييرات');
+
+        Livewire::test(ItemsRelationManager::class, [
+            'ownerRecord' => $payroll,
+            'pageClass' => EditPayroll::class,
+        ])
+            ->assertTableActionVisible('create')
+            ->assertTableActionVisible('edit', $item)
+            ->assertTableActionVisible('delete', $item)
+            ->callTableAction('edit', $item, data: [
+                'staff_id' => $staff->id,
+                'base_salary' => 5000,
+                'month_days' => 31,
+                'attended_days' => 31,
+                'absence_days' => 0,
+                'bonus' => 0,
+                'other_additions' => 0,
+                'advances' => 0,
+                'cafeteria_deduction' => 200,
+                'absence_deduction' => 0,
+                'other_deductions' => 0,
+                'carried_from_previous' => 0,
+                'carried_to_next' => 0,
+                'net_salary' => 4800,
+                'notes' => null,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('payroll_items', [
+            'id' => $item->id,
+            'cafeteria_deduction' => 200,
+            'net_salary' => 4800,
+        ]);
+        $this->assertSame(PayrollStatus::Approved, $payroll->refresh()->status);
+        $this->assertSame('4800.00', Expense::sole()->amount);
+        $this->assertSame('200.00', Revenue::sole()->amount);
     }
 }

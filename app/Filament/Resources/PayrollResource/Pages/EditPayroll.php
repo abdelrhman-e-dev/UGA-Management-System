@@ -22,7 +22,7 @@ class EditPayroll extends EditRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('اعتماد كشف المرتبات')
-                ->modalDescription('سيتم قفل الكشف وتسجيل إجمالي صافي الرواتب كمصروف واحد، مع تسجيل مسحوبات الكافيتريا كإيراد. لا يمكن التراجع.')
+                ->modalDescription('سيتم اعتماد الكشف وتسجيل إجمالي صافي الرواتب كمصروف واحد، مع تسجيل مسحوبات الكافيتريا كإيراد. يمكن تعديل بنود الكشف لاحقاً وستُحدَّث القيود المالية تلقائياً.')
                 ->visible(fn (): bool => $this->record->status === PayrollStatus::Draft)
                 ->action(function (): void {
                     app(PayrollService::class)->approve($this->record);
@@ -37,14 +37,5 @@ class EditPayroll extends EditRecord
             Actions\DeleteAction::make()
                 ->visible(fn (): bool => $this->record->status === PayrollStatus::Draft),
         ];
-    }
-
-    protected function getFormActions(): array
-    {
-        if ($this->record->status === PayrollStatus::Approved) {
-            return [];
-        }
-
-        return parent::getFormActions();
     }
 }

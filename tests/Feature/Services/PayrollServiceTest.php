@@ -208,4 +208,149 @@ class PayrollServiceTest extends TestCase
         $this->assertDatabaseCount('expenses', 1);
         $this->assertDatabaseCount('revenues', 0);
     }
+
+    public function test_editing_an_approved_payroll_item_updates_the_linked_postings(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $item = $payroll->items()->firstWhere('staff_id', $staff->id);
+
+        $item->update([
+            'cafeteria_deduction' => 200,
+            'net_salary' => 4800,
+        ]);
+
+        $payroll = $service->approve($payroll);
+        $approvedAt = $payroll->approved_at?->toDateTimeString();
+
+        $item->refresh()->update([
+            'cafeteria_deduction' => 300,
+            'net_salary' => 4700,
+        ]);
+
+        $service->syncApprovedPostings($payroll);
+
+        $payroll->refresh();
+
+        $this->assertSame(PayrollStatus::Approved, $payroll->status);
+        $this->assertSame($approvedAt, $payroll->approved_at?->toDateTimeString());
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('4700.00', Expense::sole()->amount);
+        $this->assertSame('300.00', Revenue::sole()->amount);
+        $this->assertSame($payroll->id, Revenue::sole()->payroll_id);
+    }
+
+    public function test_editing_an_approved_payroll_adds_cafeteria_income_when_needed(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $item = $payroll->items()->firstWhere('staff_id', $staff->id);
+
+        $service->approve($payroll);
+
+        $this->assertDatabaseCount('revenues', 0);
+
+        $item->update([
+            'cafeteria_deduction' => 100,
+            'net_salary' => 4900,
+        ]);
+
+        $service->syncApprovedPostings($payroll);
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('4900.00', Expense::sole()->amount);
+        $this->assertSame('100.00', Revenue::sole()->amount);
+        $this->assertSame($payroll->id, Revenue::sole()->payroll_id);
+    }
+
+    public function test_editing_an_approved_payroll_removes_cafeteria_income_when_the_deduction_becomes_zero(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $item = $payroll->items()->firstWhere('staff_id', $staff->id);
+
+        $item->update([
+            'cafeteria_deduction' => 100,
+            'net_salary' => 4900,
+        ]);
+
+        $service->approve($payroll);
+
+        $item->refresh()->update([
+            'cafeteria_deduction' => 0,
+            'net_salary' => 5000,
+        ]);
+
+        $service->syncApprovedPostings($payroll);
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 0);
+        $this->assertSame('5000.00', Expense::sole()->amount);
+    }
+
+    public function test_deleting_an_item_from_an_approved_payroll_recalculates_postings(): void
+    {
+        $ahmed = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $sara = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+
+        $payroll->items()->firstWhere('staff_id', $ahmed->id)->update([
+            'cafeteria_deduction' => 100,
+            'net_salary' => 4900,
+        ]);
+        $payroll->items()->firstWhere('staff_id', $sara->id)->update([
+            'cafeteria_deduction' => 50,
+            'net_salary' => 2950,
+        ]);
+
+        $service->approve($payroll);
+
+        $payroll->items()->firstWhere('staff_id', $ahmed->id)->delete();
+
+        $service->syncApprovedPostings($payroll);
+
+        $this->assertDatabaseCount('expenses', 1);
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('2950.00', Expense::sole()->amount);
+        $this->assertSame('50.00', Revenue::sole()->amount);
+    }
+
+    public function test_it_adopts_a_legacy_unlinked_cafeteria_revenue_when_editing(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $item = $payroll->items()->firstWhere('staff_id', $staff->id);
+
+        $item->update([
+            'cafeteria_deduction' => 100,
+            'net_salary' => 4900,
+        ]);
+
+        $service->approve($payroll);
+
+        Revenue::query()->update(['payroll_id' => null]);
+
+        $item->refresh()->update([
+            'cafeteria_deduction' => 200,
+            'net_salary' => 4800,
+        ]);
+
+        $service->syncApprovedPostings($payroll);
+
+        $this->assertDatabaseCount('revenues', 1);
+        $this->assertSame('200.00', Revenue::sole()->amount);
+        $this->assertSame($payroll->id, Revenue::sole()->payroll_id);
+    }
 }

@@ -115,44 +115,95 @@ class PayrollService
                 return $payroll;
             }
 
-            $items = $payroll->items()->get(['net_salary', 'cafeteria_deduction']);
-            $netTotal = $this->sumMoney($items->pluck('net_salary'));
-            $cafeteriaTotal = $this->sumMoney($items->pluck('cafeteria_deduction'));
-
             $payroll->update([
                 'status' => PayrollStatus::Approved,
                 'approved_at' => now(),
             ]);
 
-            $postingDate = Carbon::create($payroll->year, $payroll->month, 1)
-                ->endOfMonth()
-                ->toDateString();
-
-            Expense::updateOrCreate(
-                ['payroll_id' => $payroll->id],
-                [
-                    'category' => ExpenseCategory::Salaries,
-                    'amount' => $netTotal,
-                    'payment_method' => PaymentMethod::Cash,
-                    'expense_date' => $postingDate,
-                    'target_year' => $payroll->year,
-                    'target_month' => $payroll->month,
-                    'description' => $this->postingDescription($payroll, 'رواتب'),
-                ],
-            );
-
-            if (bccomp($cafeteriaTotal, '0.00', 2) === 1) {
-                Revenue::create([
-                    'type' => RevenueType::Cafeteria,
-                    'amount' => $cafeteriaTotal,
-                    'payment_method' => PaymentMethod::Cash,
-                    'revenue_date' => $postingDate,
-                    'notes' => $this->postingDescription($payroll, 'مسحوبات الكافيتريا من المرتبات'),
-                ]);
-            }
+            $this->syncPostings($payroll);
 
             return $payroll->refresh();
         });
+    }
+
+    public function syncApprovedPostings(Payroll $payroll): void
+    {
+        DB::transaction(function () use ($payroll): void {
+            $payroll = Payroll::query()
+                ->whereKey($payroll->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $payroll || $payroll->status !== PayrollStatus::Approved) {
+                return;
+            }
+
+            $this->syncPostings($payroll);
+        });
+    }
+
+    private function syncPostings(Payroll $payroll): void
+    {
+        $items = $payroll->items()->get(['net_salary', 'cafeteria_deduction']);
+        $netTotal = $this->sumMoney($items->pluck('net_salary'));
+        $cafeteriaTotal = $this->sumMoney($items->pluck('cafeteria_deduction'));
+
+        $postingDate = Carbon::create($payroll->year, $payroll->month, 1)
+            ->endOfMonth()
+            ->toDateString();
+
+        Expense::updateOrCreate(
+            ['payroll_id' => $payroll->id],
+            [
+                'category' => ExpenseCategory::Salaries,
+                'amount' => $netTotal,
+                'payment_method' => PaymentMethod::Cash,
+                'expense_date' => $postingDate,
+                'target_year' => $payroll->year,
+                'target_month' => $payroll->month,
+                'description' => $this->postingDescription($payroll, 'رواتب'),
+            ],
+        );
+
+        $this->syncCafeteriaRevenue($payroll, $cafeteriaTotal, $postingDate);
+    }
+
+    private function syncCafeteriaRevenue(Payroll $payroll, string $cafeteriaTotal, string $postingDate): void
+    {
+        $description = $this->postingDescription($payroll, 'مسحوبات الكافيتريا من المرتبات');
+
+        $revenue = Revenue::query()
+            ->where('payroll_id', $payroll->id)
+            ->first();
+
+        if (! $revenue) {
+            $revenue = Revenue::query()
+                ->whereNull('payroll_id')
+                ->where('type', RevenueType::Cafeteria)
+                ->where('notes', $description)
+                ->first();
+        }
+
+        if (bccomp($cafeteriaTotal, '0.00', 2) !== 1) {
+            $revenue?->delete();
+
+            return;
+        }
+
+        $attributes = [
+            'type' => RevenueType::Cafeteria,
+            'payroll_id' => $payroll->id,
+            'amount' => $cafeteriaTotal,
+            'payment_method' => PaymentMethod::Cash,
+            'revenue_date' => $postingDate,
+            'notes' => $description,
+        ];
+
+        if ($revenue) {
+            $revenue->update($attributes);
+        } else {
+            Revenue::create($attributes);
+        }
     }
 
     private function sumMoney(Collection $values): string

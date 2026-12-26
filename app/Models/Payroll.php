@@ -33,4 +33,9 @@ class Payroll extends Model
     {
         return $this->hasOne(Expense::class);
     }
+
+    public function cafeteriaRevenue(): HasOne
+    {
+        return $this->hasOne(Revenue::class);
+    }
 }

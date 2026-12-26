@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\PayrollResource\RelationManagers;
 
-use App\Enums\PayrollStatus;
 use App\Filament\Concerns\ConfiguresAdminTable;
 use App\Models\PayrollItem;
 use App\Services\PayrollService;
@@ -144,7 +143,7 @@ class ItemsRelationManager extends RelationManager
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::recalculateNet($get, $set)),
                     ]),
                 Forms\Components\Section::make('الترحيل والصافي')
-                    ->description('يُحسب صافي الراتب تلقائياً، ويمكن تعديله قبل الاعتماد.')
+                    ->description('يُحسب صافي الراتب تلقائياً ويمكن تعديله. عند تعديل كشف معتمد تُحدَّث القيود المالية تلقائياً.')
                     ->icon('heroicon-o-calculator')
                     ->columns(2)
                     ->schema([
@@ -164,7 +163,7 @@ class ItemsRelationManager extends RelationManager
                             ->required()
                             ->default(0)
                             ->suffix('ج.م')
-                            ->helperText('يُحسب تلقائياً من الإضافات والخصومات، ويمكن تعديله قبل الاعتماد'),
+                            ->helperText('يُحسب تلقائياً من الإضافات والخصومات ويمكن تعديله'),
                         Forms\Components\Textarea::make('notes')
                             ->label('ملاحظات')
                             ->rows(3)
@@ -222,20 +221,25 @@ class ItemsRelationManager extends RelationManager
             ->emptyStateIcon('heroicon-o-calculator')
             ->headerActions([
                 Tables\Actions\CreateAction::make()
-                    ->visible(fn (): bool => $this->getOwnerRecord()->status === PayrollStatus::Draft),
+                    ->after(fn () => $this->syncApprovedPostings()),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
-                    ->visible(fn (): bool => $this->getOwnerRecord()->status === PayrollStatus::Draft),
+                    ->after(fn () => $this->syncApprovedPostings()),
                 Tables\Actions\DeleteAction::make()
-                    ->visible(fn (): bool => $this->getOwnerRecord()->status === PayrollStatus::Draft),
+                    ->after(fn () => $this->syncApprovedPostings()),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
                     Tables\Actions\DeleteBulkAction::make()
-                        ->visible(fn (): bool => $this->getOwnerRecord()->status === PayrollStatus::Draft),
+                        ->after(fn () => $this->syncApprovedPostings()),
                 ]),
             ]);
+    }
+
+    private function syncApprovedPostings(): void
+    {
+        app(PayrollService::class)->syncApprovedPostings($this->getOwnerRecord());
     }
 
     private static function recalculateAbsence(Get $get, Set $set): void
