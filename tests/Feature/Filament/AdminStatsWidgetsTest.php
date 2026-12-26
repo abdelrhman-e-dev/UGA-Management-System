@@ -23,6 +23,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\Team;
 use App\Models\TrainingGroup;
 use App\Models\User;
+use App\Services\PayrollService;
 use Filament\Enums\ThemeMode;
 use Filament\Facades\Filament;
 use Filament\Widgets\AccountWidget;
@@ -287,6 +288,36 @@ class AdminStatsWidgetsTest extends TestCase
             Livewire::test(FinanceStatsOverview::class)
                 ->assertSee('900.00 ج.م');
         });
+    }
+
+    public function test_finance_stats_show_gross_advances_and_net_payroll_separately(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12));
+
+        $staff = Staff::create([
+            'name' => 'أحمد المدرب',
+            'base_salary' => 5000,
+            'is_active' => true,
+        ]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Advances,
+            'amount' => 1000,
+            'expense_date' => '2026-12-05',
+            'target_year' => 2026,
+            'target_month' => 12,
+            'staff_id' => $staff->id,
+        ]);
+
+        app(PayrollService::class)->generate(2026, 12);
+
+        Livewire::test(FinanceStatsOverview::class)
+            ->assertSee('إجمالي رواتب ديسمبر')
+            ->assertSee('السلف المخصومة من الرواتب')
+            ->assertSee('صافي رواتب ديسمبر')
+            ->assertSee('5,000.00 ج.م')
+            ->assertSee('1,000.00 ج.م')
+            ->assertSee('4,000.00 ج.م');
     }
 
     public function test_admin_panel_uses_the_svg_logo_as_its_favicon(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\ExpenseCategory;
 use App\Enums\PayrollStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\PayrollResource\Pages\EditPayroll;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\PayrollService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -142,6 +144,72 @@ class PayrollResourceTest extends TestCase
         $this->assertSame(PayrollStatus::Approved, $payroll->refresh()->status);
         $this->assertSame('4800.00', Expense::sole()->amount);
         $this->assertSame('200.00', Revenue::sole()->amount);
+    }
+
+    public function test_editing_a_draft_item_recalculates_automatic_advances_and_carries_the_remainder(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $item = $payroll->items()->where('staff_id', $staff->id)->sole();
+
+        Expense::create([
+            'category' => ExpenseCategory::Advances,
+            'amount' => 3000,
+            'expense_date' => '2026-12-05',
+            'target_year' => 2026,
+            'target_month' => 12,
+            'staff_id' => $staff->id,
+        ]);
+
+        Livewire::test(ItemsRelationManager::class, [
+            'ownerRecord' => $payroll,
+            'pageClass' => EditPayroll::class,
+        ])
+            ->callTableAction('edit', $item, data: [
+                'staff_id' => $staff->id,
+                'base_salary' => 5000,
+                'month_days' => 31,
+                'attended_days' => 31,
+                'absence_days' => 0,
+                'bonus' => 0,
+                'other_additions' => 0,
+                'cafeteria_deduction' => 0,
+                'absence_deduction' => 0,
+                'other_deductions' => 4000,
+                'carried_from_previous' => 0,
+                'carried_to_next' => 0,
+                'net_salary' => 0,
+                'notes' => null,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $item->refresh();
+
+        $this->assertTrue($item->advances_auto);
+        $this->assertSame('0.00', $item->advance_carry_in);
+        $this->assertSame('1000.00', $item->advances);
+        $this->assertSame('2000.00', $item->advance_carry_out);
+        $this->assertSame('0.00', $item->net_salary);
+    }
+
+    public function test_current_month_export_actions_are_enabled_only_when_the_payroll_exists(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12));
+
+        Livewire::test(ListPayrolls::class)
+            ->assertActionVisible('export_current_excel')
+            ->assertActionVisible('export_current_pdf')
+            ->assertActionDisabled('export_current_excel')
+            ->assertActionDisabled('export_current_pdf');
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+
+        Livewire::test(ListPayrolls::class)
+            ->assertActionEnabled('export_current_excel')
+            ->assertActionEnabled('export_current_pdf')
+            ->assertActionHasUrl('export_current_excel', route('admin.payrolls.export.excel', $payroll))
+            ->assertActionHasUrl('export_current_pdf', route('admin.payrolls.export.pdf', $payroll));
     }
 
     public function test_sync_postings_action_is_only_available_for_approved_payrolls(): void

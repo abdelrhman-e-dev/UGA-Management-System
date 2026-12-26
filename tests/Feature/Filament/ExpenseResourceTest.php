@@ -9,6 +9,7 @@ use App\Filament\Resources\ExpenseResource\Pages\CreateExpense;
 use App\Models\Expense;
 use App\Models\Staff;
 use App\Models\User;
+use App\Services\PayrollService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -106,5 +107,53 @@ class ExpenseResourceTest extends TestCase
         $this->assertSame(2026, $expense->target_year);
         $this->assertSame(12, $expense->target_month);
         $this->assertSame($staff->id, $expense->staff_id);
+    }
+
+    public function test_advance_expense_requires_an_employee_and_updates_the_draft_payroll(): void
+    {
+        $staff = Staff::create([
+            'name' => 'مدرب أحمد',
+            'base_salary' => 5000,
+            'is_active' => true,
+        ]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+
+        Livewire::test(CreateExpense::class)
+            ->fillForm([
+                'category' => ExpenseCategory::Advances->value,
+            ])
+            ->fillForm([
+                'amount' => 300,
+                'payment_method' => PaymentMethod::Cash->value,
+                'expense_date' => '2026-12-05',
+                'target_year' => 2026,
+                'target_month' => 12,
+                'description' => 'سلفة بدون موظف',
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['staff_id']);
+
+        Livewire::test(CreateExpense::class)
+            ->fillForm([
+                'category' => ExpenseCategory::Advances->value,
+            ])
+            ->fillForm([
+                'amount' => 300,
+                'payment_method' => PaymentMethod::Cash->value,
+                'expense_date' => '2026-12-05',
+                'target_year' => 2026,
+                'target_month' => 12,
+                'staff_id' => $staff->id,
+                'description' => 'سلفة موظف',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $item = $payroll->items()->where('staff_id', $staff->id)->sole();
+
+        $this->assertTrue($item->advances_auto);
+        $this->assertSame('300.00', $item->advances);
+        $this->assertSame('4700.00', $item->net_salary);
     }
 }
