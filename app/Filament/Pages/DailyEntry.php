@@ -200,10 +200,14 @@ class DailyEntry extends Page
                     Forms\Components\Select::make('staff_id')
                         ->label(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Private
                             ? 'المدرب (اختياري)'
-                            : 'الموظف (اختياري)')
+                            : 'الموظف')
                         ->options(fn () => Staff::query()->orderBy('name')->pluck('name', 'id')->all())
                         ->searchable()
                         ->preload()
+                        ->required(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances)
+                        ->helperText(fn (Get $get) => self::categoryOf($get('category')) === ExpenseCategory::Advances
+                            ? 'تُخصم السلف تلقائياً من مرتب الموظف في شهر الاحتساب، ويُرحّل المتبقي للشهر التالي.'
+                            : null)
                         ->visible(fn (Get $get) => in_array(self::categoryOf($get('category')), [ExpenseCategory::Advances, ExpenseCategory::Private], true)),
                     Forms\Components\Textarea::make('description')
                         ->label('الوصف')
