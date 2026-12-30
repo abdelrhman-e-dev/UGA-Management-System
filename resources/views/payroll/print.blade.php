@@ -420,7 +420,7 @@
 
         @page {
             size: A4 landscape;
-            margin: 10mm;
+            margin: 8mm;
         }
 
         @media print {
@@ -444,25 +444,40 @@
                 box-shadow: none;
             }
 
+            .sheet-header {
+                padding-bottom: 8px;
+            }
+
             .sheet-title {
-                font-size: 20pt;
+                font-size: 18pt;
             }
 
             .sheet-subtitle {
-                font-size: 9pt;
+                font-size: 8.5pt;
+                margin-top: 1px;
             }
 
             .sheet-meta {
                 font-size: 8pt;
+                gap: 3px;
+            }
+
+            .status-badge {
+                padding: 2px 10px;
+                font-size: 8.5pt;
             }
 
             .summary-grid {
-                gap: 8px;
-                margin: 10px 0 12px;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 6px;
+                margin: 8px 0 10px;
+                break-inside: avoid;
+                page-break-inside: avoid;
             }
 
             .summary-card {
-                padding: 8px 10px;
+                min-width: 0;
+                padding: 6px 8px;
                 border: 1px solid #64748b;
                 border-right-width: 4px;
                 border-radius: 6px;
@@ -470,15 +485,19 @@
             }
 
             .summary-label {
-                font-size: 9pt;
+                font-size: 8.5pt;
+                line-height: 1.4;
             }
 
             .summary-value {
-                font-size: 18pt;
+                margin-top: 0;
+                font-size: 15pt;
+                line-height: 1.3;
+                white-space: nowrap;
             }
 
             .summary-value small {
-                font-size: 9pt;
+                font-size: 8pt;
             }
 
             .table-wrapper {
@@ -491,7 +510,7 @@
 
             th,
             td {
-                padding: 4px 5px;
+                padding: 3px 4px;
             }
 
             td.is-text {
@@ -523,7 +542,7 @@
             id="print-controls"
             class="controls no-print"
             method="GET"
-            action="{{ route('admin.payrolls.print', ['payroll' => $payroll]) }}"
+            action="{{ route('admin.payrolls.print', ['payroll' => $payroll], false) }}"
         >
             <input type="hidden" name="fields_submitted" value="1">
 

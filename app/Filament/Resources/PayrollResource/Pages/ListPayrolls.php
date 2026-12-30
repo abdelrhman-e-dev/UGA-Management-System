@@ -60,7 +60,7 @@ class ListPayrolls extends ListRecords
                 ->openUrlInNewTab()
                 ->disabled(fn (): bool => $currentPayroll === null)
                 ->url(fn (): string => $currentPayroll
-                    ? route('admin.payrolls.print', ['payroll' => $currentPayroll])
+                    ? route('admin.payrolls.print', ['payroll' => $currentPayroll], false)
                     : '#'),
             Action::make('export_current_excel')
                 ->label('تصدير Excel للشهر الحالي')

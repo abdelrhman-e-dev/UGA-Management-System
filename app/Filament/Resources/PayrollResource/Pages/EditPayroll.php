@@ -21,7 +21,7 @@ class EditPayroll extends EditRecord
                 ->icon('heroicon-o-printer')
                 ->color('gray')
                 ->openUrlInNewTab()
-                ->url(fn (): string => route('admin.payrolls.print', ['payroll' => $this->record])),
+                ->url(fn (): string => route('admin.payrolls.print', ['payroll' => $this->record], false)),
             Actions\Action::make('approve')
                 ->label('اعتماد الكشف')
                 ->icon('heroicon-o-lock-closed')

@@ -131,7 +131,7 @@ class PayrollResource extends Resource
                     ->icon('heroicon-o-printer')
                     ->color('gray')
                     ->openUrlInNewTab()
-                    ->url(fn (Payroll $record): string => route('admin.payrolls.print', ['payroll' => $record])),
+                    ->url(fn (Payroll $record): string => route('admin.payrolls.print', ['payroll' => $record], false)),
                 Tables\Actions\DeleteAction::make()
                     ->visible(fn (Payroll $record) => $record->status === PayrollStatus::Draft),
             ])

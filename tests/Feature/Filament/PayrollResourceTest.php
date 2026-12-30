@@ -213,14 +213,14 @@ class PayrollResourceTest extends TestCase
             ->assertActionEnabled('print_current')
             ->assertActionHasUrl('export_current_excel', route('admin.payrolls.export.excel', $payroll))
             ->assertActionHasUrl('export_current_pdf', route('admin.payrolls.export.pdf', $payroll))
-            ->assertActionHasUrl('print_current', route('admin.payrolls.print', $payroll));
+            ->assertActionHasUrl('print_current', route('admin.payrolls.print', ['payroll' => $payroll], false));
     }
 
     public function test_print_actions_open_the_print_page_for_payroll_records(): void
     {
         Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
         $payroll = (new PayrollService)->generate(2026, 12);
-        $printUrl = route('admin.payrolls.print', ['payroll' => $payroll]);
+        $printUrl = route('admin.payrolls.print', ['payroll' => $payroll], false);
 
         Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
             ->assertActionVisible('print')

@@ -127,9 +127,11 @@ class PayrollExportTest extends TestCase
             ->assertSee('1,000.00')
             ->assertSee('7,000.00')
             ->assertSee('id="print-controls"', false)
+            ->assertSee('action="/admin/payrolls/'.$payroll->id.'/print"', false)
             ->assertSee('window.print()', false)
             ->assertSee('@media print', false)
-            ->assertSee('font-size: 18pt', false)
+            ->assertSee('grid-template-columns: repeat(4, minmax(0, 1fr)) !important;', false)
+            ->assertSee('font-size: 15pt', false)
             ->assertSee('const autoPrint = false;', false);
 
         $html = $response->getContent();
@@ -225,6 +227,19 @@ class PayrollExportTest extends TestCase
         $this->assertStringContainsString('<th>الإجمالي</th>', $printTable);
         $this->assertStringNotContainsString('<th>الراتب الأساسي</th>', $printTable);
         $this->assertStringNotContainsString('<th>صافي الراتب</th>', $printTable);
+    }
+
+    public function test_print_route_keeps_the_admin_session_authenticated(): void
+    {
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $admin = $this->admin();
+        $this->actingAs($admin);
+
+        $this->get(route('admin.payrolls.print', ['payroll' => $payroll]))->assertOk();
+
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/admin/payrolls')->assertOk();
     }
 
     public function test_payroll_print_page_handles_an_empty_payroll(): void
