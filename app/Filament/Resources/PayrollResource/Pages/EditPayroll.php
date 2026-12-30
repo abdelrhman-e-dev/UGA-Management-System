@@ -16,6 +16,12 @@ class EditPayroll extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('print')
+                ->label('طباعة الكشف')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->openUrlInNewTab()
+                ->url(fn (): string => route('admin.payrolls.print', ['payroll' => $this->record])),
             Actions\Action::make('approve')
                 ->label('اعتماد الكشف')
                 ->icon('heroicon-o-lock-closed')

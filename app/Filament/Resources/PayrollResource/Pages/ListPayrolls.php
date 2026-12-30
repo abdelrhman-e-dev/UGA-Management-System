@@ -53,6 +53,15 @@ class ListPayrolls extends ListRecords
                         ->title('تم توليد كشف المرتبات')
                         ->send();
                 }),
+            Action::make('print_current')
+                ->label('طباعة الكشف للشهر الحالي')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->openUrlInNewTab()
+                ->disabled(fn (): bool => $currentPayroll === null)
+                ->url(fn (): string => $currentPayroll
+                    ? route('admin.payrolls.print', ['payroll' => $currentPayroll])
+                    : '#'),
             Action::make('export_current_excel')
                 ->label('تصدير Excel للشهر الحالي')
                 ->icon('heroicon-o-table-cells')

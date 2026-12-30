@@ -38,6 +38,8 @@ class PayrollExportTest extends TestCase
             ->assertRedirect(route('filament.admin.auth.login'));
         $this->get("/admin/payrolls/{$payroll->id}/export/excel")
             ->assertRedirect(route('filament.admin.auth.login'));
+        $this->get("/admin/payrolls/{$payroll->id}/print")
+            ->assertRedirect(route('filament.admin.auth.login'));
         $this->get("/admin/staff/{$staff->id}/statement/export/pdf")
             ->assertRedirect(route('filament.admin.auth.login'));
         $this->get("/admin/staff/{$staff->id}/statement/export/excel")
@@ -94,6 +96,152 @@ class PayrollExportTest extends TestCase
         $this->assertStringContainsString('5,000.00', $html);
         $this->assertStringContainsString('1,000.00', $html);
         $this->assertStringContainsString('4,000.00', $html);
+    }
+
+    public function test_payroll_print_page_renders_default_fields_and_prominent_summary(): void
+    {
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Advances,
+            'amount' => 1000,
+            'expense_date' => '2026-12-05',
+            'target_year' => 2026,
+            'target_month' => 12,
+            'staff_id' => Staff::query()->where('name', 'أحمد')->value('id'),
+        ]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $this->actingAs($this->admin());
+
+        $response = $this->get(route('admin.payrolls.print', ['payroll' => $payroll]));
+
+        $response->assertOk()
+            ->assertSee('كشف مرتبات ديسمبر 2026')
+            ->assertSee('عدد الموظفين')
+            ->assertSee('إجمالي المستحقات')
+            ->assertSee('السلف المخصومة')
+            ->assertSee('صافي الرواتب')
+            ->assertSee('8,000.00')
+            ->assertSee('1,000.00')
+            ->assertSee('7,000.00')
+            ->assertSee('id="print-controls"', false)
+            ->assertSee('window.print()', false)
+            ->assertSee('@media print', false)
+            ->assertSee('font-size: 18pt', false)
+            ->assertSee('const autoPrint = false;', false);
+
+        $html = $response->getContent();
+        $printTable = $this->printTableHtml($html);
+
+        foreach ([
+            'الموظف',
+            'الراتب الأساسي',
+            'المكافآت',
+            'إضافات أخرى',
+            'إجمالي المستحقات',
+            'السلف المخصومة',
+            'إجمالي الخصومات',
+            'صافي الراتب',
+        ] as $header) {
+            $this->assertStringContainsString('<th>'.$header.'</th>', $printTable);
+        }
+
+        $this->assertStringNotContainsString('<th>مرحّل من السابق</th>', $printTable);
+        $this->assertStringNotContainsString('<th>مرحّل للشهر التالي</th>', $printTable);
+        $this->assertStringNotContainsString('<th>الكافتيريا</th>', $printTable);
+        $this->assertStringNotContainsString('<th>خصم الغياب</th>', $printTable);
+        $this->assertStringNotContainsString('<th>خصومات أخرى</th>', $printTable);
+        $this->assertStringNotContainsString('<th>ملاحظات</th>', $printTable);
+        $this->assertStringContainsString('أحمد', $printTable);
+        $this->assertStringContainsString('سارة', $printTable);
+        $this->assertStringContainsString('<th>الإجمالي</th>', $printTable);
+
+        $printResponse = $this->get(route('admin.payrolls.print', [
+            'payroll' => $payroll,
+            'print' => 1,
+        ]));
+
+        $printResponse->assertOk()
+            ->assertSee('const autoPrint = true;', false);
+    }
+
+    public function test_payroll_print_page_includes_only_selected_fields_and_ignores_unknown_fields(): void
+    {
+        $staff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Advances,
+            'amount' => 1000,
+            'expense_date' => '2026-12-05',
+            'target_year' => 2026,
+            'target_month' => 12,
+            'staff_id' => $staff->id,
+        ]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $this->actingAs($this->admin());
+
+        $response = $this->get(route('admin.payrolls.print', [
+            'payroll' => $payroll,
+            'fields_submitted' => 1,
+            'fields' => ['base_salary', 'net_salary', 'unknown_field'],
+        ]));
+
+        $response->assertOk()
+            ->assertSee('إجمالي المستحقات')
+            ->assertSee('عدد الموظفين');
+
+        $printTable = $this->printTableHtml($response->getContent());
+
+        $this->assertStringContainsString('<th>الموظف</th>', $printTable);
+        $this->assertStringContainsString('<th>الراتب الأساسي</th>', $printTable);
+        $this->assertStringContainsString('<th>صافي الراتب</th>', $printTable);
+        $this->assertStringContainsString('5,000.00', $printTable);
+        $this->assertStringContainsString('4,000.00', $printTable);
+        $this->assertStringNotContainsString('<th>المكافآت</th>', $printTable);
+        $this->assertStringNotContainsString('<th>إجمالي المستحقات</th>', $printTable);
+        $this->assertStringNotContainsString('<th>إجمالي الخصومات</th>', $printTable);
+        $this->assertStringNotContainsString('unknown_field', $printTable);
+    }
+
+    public function test_payroll_print_page_always_keeps_the_employee_column(): void
+    {
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $this->actingAs($this->admin());
+
+        $response = $this->get(route('admin.payrolls.print', [
+            'payroll' => $payroll,
+            'fields_submitted' => 1,
+        ]));
+
+        $response->assertOk();
+
+        $printTable = $this->printTableHtml($response->getContent());
+
+        $this->assertStringContainsString('<th>الموظف</th>', $printTable);
+        $this->assertStringContainsString('<th>الإجمالي</th>', $printTable);
+        $this->assertStringNotContainsString('<th>الراتب الأساسي</th>', $printTable);
+        $this->assertStringNotContainsString('<th>صافي الراتب</th>', $printTable);
+    }
+
+    public function test_payroll_print_page_handles_an_empty_payroll(): void
+    {
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $this->actingAs($this->admin());
+
+        $response = $this->get(route('admin.payrolls.print', ['payroll' => $payroll]));
+
+        $response->assertOk()
+            ->assertSee('لا توجد بنود مرتبات في هذا الكشف.');
+
+        $printTable = $this->printTableHtml($response->getContent());
+
+        $this->assertStringContainsString('<th>الموظف</th>', $printTable);
+        $this->assertStringNotContainsString('<th>الإجمالي</th>', $printTable);
+        $this->assertStringContainsString('لا توجد بنود مرتبات في هذا الكشف.', $printTable);
     }
 
     public function test_employee_statement_includes_approved_and_draft_payrolls_in_excel_and_pdf(): void
@@ -200,6 +348,20 @@ class PayrollExportTest extends TestCase
     private function admin(): User
     {
         return User::factory()->create(['role' => UserRole::Admin]);
+    }
+
+    private function printTableHtml(string $html): string
+    {
+        $mainPosition = strpos($html, '<main class="print-sheet">');
+        $this->assertNotFalse($mainPosition);
+
+        $tablePosition = strpos($html, '<table>', $mainPosition);
+        $this->assertNotFalse($tablePosition);
+
+        $endPosition = strpos($html, '</table>', $tablePosition);
+        $this->assertNotFalse($endPosition);
+
+        return substr($html, $tablePosition, $endPosition - $tablePosition + strlen('</table>'));
     }
 
     private function loadSpreadsheet(string $contents)

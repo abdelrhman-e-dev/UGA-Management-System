@@ -200,16 +200,35 @@ class PayrollResourceTest extends TestCase
         Livewire::test(ListPayrolls::class)
             ->assertActionVisible('export_current_excel')
             ->assertActionVisible('export_current_pdf')
+            ->assertActionVisible('print_current')
             ->assertActionDisabled('export_current_excel')
-            ->assertActionDisabled('export_current_pdf');
+            ->assertActionDisabled('export_current_pdf')
+            ->assertActionDisabled('print_current');
 
         $payroll = (new PayrollService)->generate(2026, 12);
 
         Livewire::test(ListPayrolls::class)
             ->assertActionEnabled('export_current_excel')
             ->assertActionEnabled('export_current_pdf')
+            ->assertActionEnabled('print_current')
             ->assertActionHasUrl('export_current_excel', route('admin.payrolls.export.excel', $payroll))
-            ->assertActionHasUrl('export_current_pdf', route('admin.payrolls.export.pdf', $payroll));
+            ->assertActionHasUrl('export_current_pdf', route('admin.payrolls.export.pdf', $payroll))
+            ->assertActionHasUrl('print_current', route('admin.payrolls.print', $payroll));
+    }
+
+    public function test_print_actions_open_the_print_page_for_payroll_records(): void
+    {
+        Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $printUrl = route('admin.payrolls.print', ['payroll' => $payroll]);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->assertActionVisible('print')
+            ->assertActionHasUrl('print', $printUrl);
+
+        Livewire::test(ListPayrolls::class)
+            ->assertTableActionVisible('print', $payroll)
+            ->assertTableActionHasUrl('print', $printUrl, $payroll);
     }
 
     public function test_sync_postings_action_is_only_available_for_approved_payrolls(): void

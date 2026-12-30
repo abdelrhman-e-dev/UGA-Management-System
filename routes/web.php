@@ -3,6 +3,7 @@
 use App\Http\Controllers\DirectorExportController;
 use App\Http\Controllers\DirectorPortalController;
 use App\Http\Controllers\PayrollExportController;
+use App\Http\Controllers\PayrollPrintController;
 use App\Http\Controllers\StaffPlayerDirectoryController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
 use App\Http\Middleware\EnsureDirectorAuthenticated;
@@ -30,6 +31,8 @@ Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin/payrol
         ->name('export.pdf');
     Route::get('/{payroll}/export/excel', [PayrollExportController::class, 'payrollExcel'])
         ->name('export.excel');
+    Route::get('/{payroll}/print', [PayrollPrintController::class, 'show'])
+        ->name('print');
 });
 
 Route::middleware(['auth', EnsureAdminPanelAccess::class])->prefix('admin/staff')->name('admin.staff.')->group(function (): void {

@@ -126,6 +126,12 @@ class PayrollResource extends Resource
             ->emptyStateIcon('heroicon-o-calculator')
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\Action::make('print')
+                    ->label('طباعة')
+                    ->icon('heroicon-o-printer')
+                    ->color('gray')
+                    ->openUrlInNewTab()
+                    ->url(fn (Payroll $record): string => route('admin.payrolls.print', ['payroll' => $record])),
                 Tables\Actions\DeleteAction::make()
                     ->visible(fn (Payroll $record) => $record->status === PayrollStatus::Draft),
             ])
