@@ -357,6 +357,12 @@
             unicode-bidi: plaintext;
         }
 
+        td.is-number,
+        th.is-number {
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
         td.is-text {
             min-width: 120px;
             white-space: normal;
@@ -657,6 +663,8 @@
                                 @foreach ($columns as $fieldKey => $field)
                                     @if ($field['type'] === 'money')
                                         <td class="is-money">{{ number_format((float) $row[$fieldKey], 2) }}</td>
+                                    @elseif ($field['type'] === 'integer')
+                                        <td class="is-number">{{ number_format((int) $row[$fieldKey]) }}</td>
                                     @else
                                         <td class="is-text">{{ $row[$fieldKey] }}</td>
                                     @endif
@@ -676,6 +684,8 @@
                                 @foreach ($columns as $fieldKey => $field)
                                     @if ($field['type'] === 'money')
                                         <th class="is-money">{{ number_format((float) $totals[$fieldKey], 2) }}</th>
+                                    @elseif ($field['type'] === 'integer')
+                                        <th class="is-number">{{ number_format((int) $totals[$fieldKey]) }}</th>
                                     @elseif ($fieldKey === 'staff_name')
                                         <th>الإجمالي</th>
                                     @else

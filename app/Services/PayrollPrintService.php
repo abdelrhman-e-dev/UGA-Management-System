@@ -76,6 +76,13 @@ class PayrollPrintService
                 'default' => false,
                 'locked' => false,
             ],
+            'absence_days' => [
+                'label' => 'أيام الغياب',
+                'group' => 'deductions',
+                'type' => 'integer',
+                'default' => false,
+                'locked' => false,
+            ],
             'absence_deduction' => [
                 'label' => 'خصم الغياب',
                 'group' => 'deductions',
@@ -185,6 +192,7 @@ class PayrollPrintService
             'advance_carry_in' => 0.0,
             'advance_carry_out' => 0.0,
             'cafeteria_deduction' => 0.0,
+            'absence_days' => 0,
             'absence_deduction' => 0.0,
             'other_deductions' => 0.0,
             'deductions_total' => 0.0,
@@ -216,6 +224,7 @@ class PayrollPrintService
                 'advance_carry_in' => round((float) $item->advance_carry_in, 2),
                 'advance_carry_out' => round((float) $item->advance_carry_out, 2),
                 'cafeteria_deduction' => round((float) $item->cafeteria_deduction, 2),
+                'absence_days' => (int) $item->absence_days,
                 'absence_deduction' => round((float) $item->absence_deduction, 2),
                 'other_deductions' => round((float) $item->other_deductions, 2),
                 'deductions_total' => $deductionsTotal,
@@ -233,7 +242,11 @@ class PayrollPrintService
         $totals = [];
 
         foreach ($columns as $key => $field) {
-            $totals[$key] = $field['type'] === 'money' ? ($sums[$key] ?? 0.0) : null;
+            $totals[$key] = match ($field['type']) {
+                'money' => $sums[$key] ?? 0.0,
+                'integer' => (int) ($sums[$key] ?? 0),
+                default => null,
+            };
         }
 
         $monthLabel = Months::options()[$payroll->month] ?? (string) $payroll->month;

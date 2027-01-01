@@ -98,6 +98,11 @@ class StaffResource extends Resource
                             ->label('نشط')
                             ->default(true)
                             ->inline(false),
+                        Forms\Components\Toggle::make('exclude_from_payroll')
+                            ->label('استبعاد من كشوف المرتبات')
+                            ->helperText('عند التفعيل لن يُضاف الموظف تلقائياً إلى كشوف المرتبات الجديدة.')
+                            ->default(false)
+                            ->inline(false),
                         Forms\Components\Select::make('team_ids')
                             ->label('فرق التدريب')
                             ->multiple()

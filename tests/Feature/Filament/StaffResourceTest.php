@@ -54,7 +54,8 @@ class StaffResourceTest extends TestCase
             ->assertSee('نشط');
         $this->get('/admin/staff/create')
             ->assertOk()
-            ->assertSee('اسم الموظف');
+            ->assertSee('اسم الموظف')
+            ->assertSee('استبعاد من كشوف المرتبات');
         $this->get("/admin/staff/{$staff->id}/edit")
             ->assertOk()
             ->assertSee('الراتب الأساسي');
@@ -161,6 +162,30 @@ class StaffResourceTest extends TestCase
             'id' => $trainer->id,
             'job_grade_id' => $grade->id,
         ]);
+    }
+
+    public function test_excluding_a_staff_member_from_payroll_can_be_saved_from_the_form(): void
+    {
+        $grade = JobGrade::create([
+            'title' => 'موظف إداري',
+            'default_base_salary' => 3000,
+        ]);
+
+        Livewire::test(CreateStaff::class)
+            ->fillForm([
+                'name' => 'موظف مستبعد',
+                'phone' => '01200000000',
+                'job_grade_id' => $grade->id,
+                'base_salary' => 3000,
+                'is_active' => true,
+                'exclude_from_payroll' => true,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $staff = Staff::query()->where('name', 'موظف مستبعد')->sole();
+
+        $this->assertTrue($staff->exclude_from_payroll);
     }
 
     public function test_last_trainer_of_a_team_cannot_be_deleted(): void

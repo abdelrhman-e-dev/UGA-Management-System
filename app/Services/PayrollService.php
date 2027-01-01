@@ -277,17 +277,32 @@ class PayrollService
                 ['status' => PayrollStatus::Draft],
             );
 
-            if ($payroll->status === PayrollStatus::Approved) {
-                return $payroll;
+            $this->syncEligibleStaff($payroll);
+
+            return $payroll->load('items');
+        });
+    }
+
+    public function syncEligibleStaff(Payroll $payroll): int
+    {
+        return DB::transaction(function () use ($payroll): int {
+            $locked = Payroll::query()
+                ->whereKey($payroll->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked) {
+                return 0;
             }
 
-            $monthDays = Carbon::create($year, $month, 1)->daysInMonth;
+            $monthDays = Carbon::create($locked->year, $locked->month, 1)->daysInMonth;
+            $added = 0;
 
             Staff::query()
-                ->where('is_active', true)
+                ->payrollEligible()
                 ->orderBy('name')
-                ->each(function (Staff $staff) use ($payroll, $monthDays): void {
-                    $payroll->items()->firstOrCreate(
+                ->each(function (Staff $staff) use ($locked, $monthDays, &$added): void {
+                    $item = $locked->items()->firstOrCreate(
                         ['staff_id' => $staff->id],
                         [
                             'base_salary' => $staff->base_salary,
@@ -297,12 +312,44 @@ class PayrollService
                             'net_salary' => $staff->base_salary,
                         ],
                     );
+
+                    if ($item->wasRecentlyCreated) {
+                        $added++;
+                    }
                 });
 
-            $this->syncOpenAdvanceChain($payroll);
+            if ($locked->status === PayrollStatus::Approved) {
+                if ($added > 0) {
+                    $this->syncPostings($locked);
+                }
+            } else {
+                $this->syncOpenAdvanceChain($locked);
+            }
 
-            return $payroll->load('items');
+            return $added;
         });
+    }
+
+    public function syncCurrentMonthForStaff(Staff $staff): int
+    {
+        if (
+            ! $staff->is_active
+            || $staff->exclude_from_payroll
+            || (float) $staff->base_salary <= 0
+        ) {
+            return 0;
+        }
+
+        $payroll = Payroll::query()
+            ->where('year', now()->year)
+            ->where('month', now()->month)
+            ->first();
+
+        if (! $payroll) {
+            return 0;
+        }
+
+        return $this->syncEligibleStaff($payroll);
     }
 
     public function approve(Payroll $payroll): Payroll

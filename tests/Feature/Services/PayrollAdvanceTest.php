@@ -8,6 +8,7 @@ use App\Models\Expense;
 use App\Models\Staff;
 use App\Services\PayrollService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -184,5 +185,33 @@ class PayrollAdvanceTest extends TestCase
             'id' => $expense->id,
             'amount' => 1000,
         ]);
+    }
+
+    public function test_late_staff_added_to_current_draft_payroll_have_automatic_advances_applied(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        $service = new PayrollService;
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = $service->generate(2027, 1);
+
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 0, 'is_active' => true]);
+
+        Expense::create([
+            'category' => ExpenseCategory::Advances,
+            'amount' => 1200,
+            'expense_date' => '2027-01-05',
+            'target_year' => 2027,
+            'target_month' => 1,
+            'staff_id' => $lateStaff->id,
+        ]);
+
+        $lateStaff->update(['base_salary' => 4000]);
+
+        $item = $payroll->items()->where('staff_id', $lateStaff->id)->sole();
+
+        $this->assertTrue($item->advances_auto);
+        $this->assertSame('1200.00', $item->advances);
+        $this->assertSame('2800.00', $item->net_salary);
     }
 }

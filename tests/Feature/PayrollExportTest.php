@@ -153,6 +153,7 @@ class PayrollExportTest extends TestCase
         $this->assertStringNotContainsString('<th>مرحّل من السابق</th>', $printTable);
         $this->assertStringNotContainsString('<th>مرحّل للشهر التالي</th>', $printTable);
         $this->assertStringNotContainsString('<th>الكافتيريا</th>', $printTable);
+        $this->assertStringNotContainsString('<th>أيام الغياب</th>', $printTable);
         $this->assertStringNotContainsString('<th>خصم الغياب</th>', $printTable);
         $this->assertStringNotContainsString('<th>خصومات أخرى</th>', $printTable);
         $this->assertStringNotContainsString('<th>ملاحظات</th>', $printTable);
@@ -206,6 +207,37 @@ class PayrollExportTest extends TestCase
         $this->assertStringNotContainsString('<th>إجمالي المستحقات</th>', $printTable);
         $this->assertStringNotContainsString('<th>إجمالي الخصومات</th>', $printTable);
         $this->assertStringNotContainsString('unknown_field', $printTable);
+    }
+
+    public function test_payroll_print_page_can_include_absence_days_with_integer_totals(): void
+    {
+        $ahmed = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $sara = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $payroll = (new PayrollService)->generate(2026, 12);
+        $payroll->items()->where('staff_id', $ahmed->id)->update(['absence_days' => 2]);
+        $payroll->items()->where('staff_id', $sara->id)->update(['absence_days' => 3]);
+
+        $this->actingAs($this->admin());
+
+        $response = $this->get(route('admin.payrolls.print', [
+            'payroll' => $payroll,
+            'fields_submitted' => 1,
+            'fields' => ['base_salary', 'absence_days', 'net_salary'],
+        ]));
+
+        $response->assertOk();
+
+        $printTable = $this->printTableHtml($response->getContent());
+
+        $this->assertStringContainsString('<th>الموظف</th>', $printTable);
+        $this->assertStringContainsString('<th>الراتب الأساسي</th>', $printTable);
+        $this->assertStringContainsString('<th>أيام الغياب</th>', $printTable);
+        $this->assertStringContainsString('<th>صافي الراتب</th>', $printTable);
+        $this->assertStringContainsString('<td class="is-number">2</td>', $printTable);
+        $this->assertStringContainsString('<td class="is-number">3</td>', $printTable);
+        $this->assertStringContainsString('<th class="is-number">5</th>', $printTable);
+        $this->assertStringNotContainsString('<th>المكافآت</th>', $printTable);
     }
 
     public function test_payroll_print_page_always_keeps_the_employee_column(): void

@@ -276,6 +276,28 @@ class PayrollResourceTest extends TestCase
         $this->assertSame($payroll->id, Revenue::sole()->payroll_id);
     }
 
+    public function test_sync_staff_action_adds_missing_staff_to_an_approved_payroll_and_updates_postings(): void
+    {
+        Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->approve($service->generate(2026, 12));
+
+        $lateStaff = Staff::create(['name' => 'سارة المدربة', 'base_salary' => 3000, 'is_active' => true]);
+
+        Livewire::test(EditPayroll::class, ['record' => $payroll->getRouteKey()])
+            ->callAction('sync_staff')
+            ->assertHasNoActionErrors();
+
+        $this->assertDatabaseCount('payroll_items', 2);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $lateStaff->id,
+            'net_salary' => 3000,
+        ]);
+        $this->assertSame('8000.00', Expense::sole()->amount);
+    }
+
     public function test_sync_postings_action_does_not_duplicate_existing_postings(): void
     {
         $staff = Staff::create(['name' => 'أحمد المدرب', 'base_salary' => 5000, 'is_active' => true]);

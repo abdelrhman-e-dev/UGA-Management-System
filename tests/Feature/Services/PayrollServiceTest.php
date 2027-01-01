@@ -11,17 +11,24 @@ use App\Models\Revenue;
 use App\Models\Staff;
 use App\Services\PayrollService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class PayrollServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_generates_items_for_active_staff_only(): void
+    public function test_it_adds_items_for_eligible_staff_only(): void
     {
         $ahmed = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
         Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
         $inactive = Staff::create(['name' => 'غير نشط', 'base_salary' => 2000, 'is_active' => false]);
+        $excluded = Staff::create([
+            'name' => 'مستبعد',
+            'base_salary' => 1500,
+            'is_active' => true,
+            'exclude_from_payroll' => true,
+        ]);
 
         $payroll = (new PayrollService)->generate(2026, 12);
 
@@ -41,6 +48,7 @@ class PayrollServiceTest extends TestCase
         $this->assertSame(0, $item->absence_days);
 
         $this->assertNull($payroll->items->firstWhere('staff_id', $inactive->id));
+        $this->assertNull($payroll->items->firstWhere('staff_id', $excluded->id));
     }
 
     public function test_it_is_idempotent_and_preserves_existing_items(): void
@@ -63,20 +71,179 @@ class PayrollServiceTest extends TestCase
         $this->assertSame('5250.00', $item->net_salary);
     }
 
-    public function test_it_does_not_add_items_to_an_approved_payroll(): void
+    public function test_it_adds_missing_eligible_staff_to_an_approved_payroll_and_updates_postings(): void
     {
         Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
 
-        $payroll = Payroll::create([
-            'year' => 2026,
-            'month' => 12,
-            'status' => PayrollStatus::Approved,
-        ]);
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $service->approve($payroll);
 
-        (new PayrollService)->generate(2026, 12);
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $this->assertDatabaseCount('payroll_items', 1);
+
+        $service->generate(2026, 12);
 
         $this->assertSame(PayrollStatus::Approved, $payroll->refresh()->status);
-        $this->assertDatabaseCount('payroll_items', 0);
+        $this->assertDatabaseCount('payroll_items', 2);
+
+        $item = $payroll->items()->where('staff_id', $lateStaff->id)->sole();
+
+        $this->assertSame('3000.00', $item->base_salary);
+        $this->assertSame('3000.00', $item->net_salary);
+        $this->assertSame(31, $item->month_days);
+        $this->assertSame(31, $item->attended_days);
+        $this->assertSame(0, $item->absence_days);
+        $this->assertSame('8000.00', Expense::sole()->amount);
+    }
+
+    public function test_it_preserves_existing_items_when_adding_missing_staff(): void
+    {
+        $existingStaff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->generate(2026, 12);
+        $existingItem = $payroll->items()->where('staff_id', $existingStaff->id)->sole();
+        $existingItem->update(['bonus' => 250, 'net_salary' => 5250]);
+
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $service->generate(2026, 12);
+
+        $existingItem->refresh();
+        $lateItem = $payroll->items()->where('staff_id', $lateStaff->id)->sole();
+
+        $this->assertSame('250.00', $existingItem->bonus);
+        $this->assertSame('5250.00', $existingItem->net_salary);
+        $this->assertSame('3000.00', $lateItem->net_salary);
+    }
+
+    public function test_new_staff_are_auto_added_to_the_current_month_payroll(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2027, 1);
+
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $this->assertSame(PayrollStatus::Draft, $payroll->refresh()->status);
+        $this->assertDatabaseCount('payroll_items', 2);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $lateStaff->id,
+            'base_salary' => 3000,
+            'net_salary' => 3000,
+        ]);
+    }
+
+    public function test_new_staff_are_auto_added_to_an_approved_current_month_payroll_and_postings_are_updated(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+
+        $service = new PayrollService;
+        $payroll = $service->approve($service->generate(2027, 1));
+
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $this->assertSame(PayrollStatus::Approved, $payroll->refresh()->status);
+        $this->assertDatabaseCount('payroll_items', 2);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $lateStaff->id,
+            'net_salary' => 3000,
+        ]);
+        $this->assertSame('8000.00', Expense::sole()->amount);
+    }
+
+    public function test_new_staff_are_not_auto_added_to_a_non_current_month_payroll(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $previousPayroll = (new PayrollService)->generate(2026, 12);
+
+        Staff::create(['name' => 'سارة', 'base_salary' => 3000, 'is_active' => true]);
+
+        $this->assertDatabaseCount('payroll_items', 1);
+        $this->assertNull(
+            $previousPayroll->items()->whereHas('staff', fn ($query) => $query->where('name', 'سارة'))->first(),
+        );
+    }
+
+    public function test_staff_without_salary_are_auto_added_when_salary_is_set_in_the_current_month(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2027, 1);
+
+        $lateStaff = Staff::create(['name' => 'سارة', 'base_salary' => 0, 'is_active' => true]);
+
+        $this->assertDatabaseCount('payroll_items', 1);
+
+        $lateStaff->update(['base_salary' => 4000]);
+
+        $this->assertDatabaseCount('payroll_items', 2);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $lateStaff->id,
+            'base_salary' => 4000,
+            'net_salary' => 4000,
+        ]);
+    }
+
+    public function test_excluded_staff_keep_existing_rows_and_are_not_auto_added_to_the_current_month(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        $existingStaff = Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2027, 1);
+
+        $existingStaff->update(['exclude_from_payroll' => true]);
+
+        $excludedStaff = Staff::create([
+            'name' => 'سارة',
+            'base_salary' => 3000,
+            'is_active' => true,
+            'exclude_from_payroll' => true,
+        ]);
+
+        $this->assertDatabaseCount('payroll_items', 1);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $existingStaff->id,
+        ]);
+        $this->assertDatabaseMissing('payroll_items', ['staff_id' => $excludedStaff->id]);
+    }
+
+    public function test_removing_payroll_exclusion_auto_adds_staff_to_the_current_month(): void
+    {
+        $this->travelTo(Carbon::create(2027, 1, 15, 10));
+
+        Staff::create(['name' => 'أحمد', 'base_salary' => 5000, 'is_active' => true]);
+        $payroll = (new PayrollService)->generate(2027, 1);
+
+        $lateStaff = Staff::create([
+            'name' => 'سارة',
+            'base_salary' => 3000,
+            'is_active' => true,
+            'exclude_from_payroll' => true,
+        ]);
+
+        $this->assertDatabaseCount('payroll_items', 1);
+
+        $lateStaff->update(['exclude_from_payroll' => false]);
+
+        $this->assertDatabaseCount('payroll_items', 2);
+        $this->assertDatabaseHas('payroll_items', [
+            'payroll_id' => $payroll->id,
+            'staff_id' => $lateStaff->id,
+            'net_salary' => 3000,
+        ]);
     }
 
     public function test_it_calculates_absence_days_and_deduction(): void

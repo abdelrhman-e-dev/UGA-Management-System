@@ -40,6 +40,25 @@ class EditPayroll extends EditRecord
 
                     $this->redirect(static::getUrl(['record' => $this->record]));
                 }),
+            Actions\Action::make('sync_staff')
+                ->label('إضافة الموظفين الناقصين')
+                ->icon('heroicon-o-user-plus')
+                ->color('info')
+                ->requiresConfirmation()
+                ->modalHeading('إضافة الموظفين الناقصين')
+                ->modalDescription('سيتم إضافة الموظفين النشطين غير المستبعدين من كشوف المرتبات والذين ليس لهم بند في هذا الكشف. لن يتم تعديل البنود الحالية.')
+                ->modalSubmitActionLabel('إضافة')
+                ->action(function (): void {
+                    $added = app(PayrollService::class)->syncEligibleStaff($this->record);
+                    $this->record->refresh();
+
+                    Notification::make()
+                        ->success()
+                        ->title($added > 0
+                            ? 'تمت إضافة '.$added.' موظف إلى الكشف'
+                            : 'لا يوجد موظفون ناقصون في الكشف')
+                        ->send();
+                }),
             Actions\Action::make('sync_postings')
                 ->label('إعادة ترحيل القيود المالية')
                 ->icon('heroicon-o-arrow-path')
