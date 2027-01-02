@@ -60,6 +60,12 @@ class BackfillCurrentMonthSubscriptionsTest extends TestCase
             'status' => PlayerStatus::Expired,
         ]);
 
+        $suspended = Player::create([
+            'full_name' => 'Suspended Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Suspended,
+        ]);
+
         $this->artisan('subscriptions:backfill-current-month')
             ->assertExitCode(0);
 
@@ -80,6 +86,7 @@ class BackfillCurrentMonthSubscriptionsTest extends TestCase
         $this->assertSame('300.00', $existingSubscription->required_amount);
         $this->assertDatabaseMissing('subscriptions', ['player_id' => $withoutGroup->id]);
         $this->assertDatabaseMissing('subscriptions', ['player_id' => $expired->id]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $suspended->id]);
         $this->assertDatabaseCount('subscriptions', 2);
     }
 

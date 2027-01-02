@@ -220,6 +220,76 @@ class SubscriptionServiceTest extends TestCase
         $this->assertDatabaseCount('subscriptions', 0);
     }
 
+    public function test_it_does_nothing_for_a_suspended_player(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $player = $this->makePlayer($this->makeGroup(750), PlayerStatus::Suspended);
+
+        $this->assertNull($this->service->ensureCurrentMonthSubscription($player));
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
+    public function test_it_creates_current_month_subscriptions_only_for_active_players_and_is_idempotent(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $group = $this->makeGroup(750);
+        $missing = $this->makePlayer($group);
+        $existing = $this->makePlayer($group);
+        $suspended = $this->makePlayer($group, PlayerStatus::Suspended);
+        $expired = $this->makePlayer($group, PlayerStatus::Expired);
+        $withoutGroup = $this->makePlayer();
+
+        $existingSubscription = Subscription::create([
+            'player_id' => $existing->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 300,
+            'paid_amount' => 100,
+            'discount_amount' => 0,
+            'arrears_amount' => 200,
+        ]);
+
+        $this->assertSame(1, $this->service->ensureCurrentMonthSubscriptions());
+        $this->assertSame(0, $this->service->ensureCurrentMonthSubscriptions());
+
+        $this->assertDatabaseHas('subscriptions', [
+            'player_id' => $missing->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+            'payment_date' => null,
+        ]);
+        $this->assertDatabaseHas('subscriptions', [
+            'id' => $existingSubscription->id,
+            'required_amount' => 300,
+            'paid_amount' => 100,
+            'arrears_amount' => 200,
+        ]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $suspended->id]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $expired->id]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $withoutGroup->id]);
+        $this->assertDatabaseCount('subscriptions', 2);
+    }
+
+    public function test_bulk_generation_can_run_as_a_dry_run(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $group = $this->makeGroup(750);
+        $this->makePlayer($group);
+        $this->makePlayer($group);
+
+        $this->assertSame(2, $this->service->ensureCurrentMonthSubscriptions(dryRun: true));
+        $this->assertDatabaseCount('subscriptions', 0);
+    }
+
     private function makeGroup(string|float|int $fee = 750): TrainingGroup
     {
         $team = Team::create(['name' => 'Team '.uniqid(), 'is_active' => true]);

@@ -177,6 +177,172 @@ class SubscriptionResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$previous, $next]);
     }
 
+    public function test_opening_subscriptions_page_in_a_new_month_creates_due_renewals_for_active_players(): void
+    {
+        $this->travelTo(Carbon::create(2026, 8, 1, 9));
+
+        $team = Team::create(['name' => 'Renewal Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Renewal Group',
+            'default_fee' => 750,
+        ]);
+
+        $active = Player::create([
+            'full_name' => 'Active Renewal Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $suspended = Player::create([
+            'full_name' => 'Suspended Renewal Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Suspended,
+        ]);
+        $expired = Player::create([
+            'full_name' => 'Expired Renewal Player',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Expired,
+        ]);
+        $withoutGroup = Player::create([
+            'full_name' => 'Groupless Renewal Player',
+            'status' => PlayerStatus::Active,
+        ]);
+
+        $previous = Subscription::create([
+            'player_id' => $active->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 250,
+            'discount_amount' => 0,
+            'arrears_amount' => 500,
+        ]);
+
+        $this->get('/admin/subscriptions')
+            ->assertOk()
+            ->assertSee('Active Renewal Player');
+
+        $current = Subscription::query()
+            ->where('player_id', $active->id)
+            ->where('year', 2026)
+            ->where('month', 8)
+            ->sole();
+
+        $this->assertSame($group->id, $current->training_group_id);
+        $this->assertSame('750.00', $current->required_amount);
+        $this->assertSame('0.00', $current->paid_amount);
+        $this->assertSame('0.00', $current->discount_amount);
+        $this->assertSame('750.00', $current->arrears_amount);
+        $this->assertNull($current->payment_date);
+
+        $previous->refresh();
+
+        $this->assertSame('500.00', $previous->arrears_amount);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $suspended->id]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $expired->id]);
+        $this->assertDatabaseMissing('subscriptions', ['player_id' => $withoutGroup->id]);
+
+        $this->get('/admin/subscriptions')->assertOk();
+
+        $this->assertDatabaseCount('subscriptions', 2);
+    }
+
+    public function test_subscriptions_table_marks_players_with_previous_subscriptions(): void
+    {
+        $team = Team::create(['name' => 'History Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'History Group',
+            'default_fee' => 750,
+        ]);
+        $withHistory = Player::create([
+            'full_name' => 'Player With History',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+        $withoutHistory = Player::create([
+            'full_name' => 'Player Without History',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Active,
+        ]);
+
+        Subscription::create([
+            'player_id' => $withHistory->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 6,
+            'required_amount' => 750,
+            'paid_amount' => 750,
+            'discount_amount' => 0,
+            'arrears_amount' => 0,
+        ]);
+        $currentWithHistory = Subscription::create([
+            'player_id' => $withHistory->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+        ]);
+        $currentWithoutHistory = Subscription::create([
+            'player_id' => $withoutHistory->id,
+            'training_group_id' => $group->id,
+            'year' => 2026,
+            'month' => 7,
+            'required_amount' => 750,
+            'paid_amount' => 0,
+            'discount_amount' => 0,
+            'arrears_amount' => 750,
+        ]);
+
+        Livewire::test(ListSubscriptions::class)
+            ->assertTableColumnStateSet('has_previous_subscriptions', 'سابقة', $currentWithHistory->getKey())
+            ->assertTableColumnStateSet('has_previous_subscriptions', null, $currentWithoutHistory->getKey());
+    }
+
+    public function test_month_rollover_resets_persisted_period_filters_and_keeps_other_filters(): void
+    {
+        $this->travelTo(Carbon::create(2026, 8, 1, 12));
+
+        $team = Team::create(['name' => 'Filter Team A', 'is_active' => true]);
+        $otherTeam = Team::create(['name' => 'Filter Team B', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Filter Group A',
+            'default_fee' => 750,
+        ]);
+        $otherGroup = TrainingGroup::create([
+            'team_id' => $otherTeam->id,
+            'name' => 'Filter Group B',
+            'default_fee' => 750,
+        ]);
+
+        $june = $this->createSubscriptionForMonth($group, 2026, 6, 'June Team A Player');
+        $august = $this->createSubscriptionForMonth($group, 2026, 8, 'August Team A Player');
+        $otherTeamAugust = $this->createSubscriptionForMonth($otherGroup, 2026, 8, 'August Team B Player');
+
+        $filtersKey = 'tables.'.md5(ListSubscriptions::class).'_filters';
+
+        session()->put($filtersKey, [
+            'year' => ['value' => '2026'],
+            'month' => ['value' => '6'],
+            'team_id' => ['value' => (string) $team->id],
+        ]);
+        session()->put('subscriptions.filter_period', '2026-06');
+
+        Livewire::test(ListSubscriptions::class)
+            ->assertCanSeeTableRecords([$august])
+            ->assertCanNotSeeTableRecords([$june, $otherTeamAugust]);
+
+        $this->assertSame('2026-08', session('subscriptions.filter_period'));
+        $this->assertSame((string) $team->id, session($filtersKey)['team_id']['value']);
+        $this->assertSame('2026', session($filtersKey)['year']['value']);
+        $this->assertSame('8', session($filtersKey)['month']['value']);
+    }
+
     public function test_subscriptions_can_be_filtered_by_team_and_payment_date(): void
     {
         $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);

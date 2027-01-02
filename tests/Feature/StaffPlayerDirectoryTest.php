@@ -144,7 +144,7 @@ class StaffPlayerDirectoryTest extends TestCase
             'phone' => '01012345678',
             'guardian_phone' => '01098765432',
             'guardian_phone_2' => '01111111111',
-            'status' => PlayerStatus::Suspended->value,
+            'status' => PlayerStatus::Active->value,
             'team_id' => $team->id,
             'training_group_id' => $group->id,
         ])
@@ -159,7 +159,7 @@ class StaffPlayerDirectoryTest extends TestCase
         $this->assertSame('01012345678', $player->phone);
         $this->assertSame('01098765432', $player->guardian_phone);
         $this->assertSame('01111111111', $player->guardian_phone_2);
-        $this->assertSame(PlayerStatus::Suspended, $player->status);
+        $this->assertSame(PlayerStatus::Active, $player->status);
         $this->assertSame($group->id, $player->training_group_id);
 
         $subscription = Subscription::query()->sole();
@@ -177,6 +177,29 @@ class StaffPlayerDirectoryTest extends TestCase
             ->assertOk()
             ->assertSee('New Complete Player')
             ->assertSee('Creation Team');
+    }
+
+    public function test_guest_can_create_suspended_player_without_a_subscription(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 15, 12));
+
+        $team = $this->createTeam('Suspended Team');
+        $group = $this->createGroup($team, 'Suspended Group');
+
+        $this->post('/staff/players', [
+            'full_name' => 'Suspended Player',
+            'guardian_phone' => '01098765432',
+            'status' => PlayerStatus::Suspended->value,
+            'team_id' => $team->id,
+            'training_group_id' => $group->id,
+        ])
+            ->assertRedirect(route('staff.players.index'))
+            ->assertSessionHasNoErrors();
+
+        $player = Player::query()->sole();
+
+        $this->assertSame(PlayerStatus::Suspended, $player->status);
+        $this->assertDatabaseCount('subscriptions', 0);
     }
 
     public function test_guest_can_create_player_without_team_or_group(): void

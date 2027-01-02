@@ -272,6 +272,38 @@ class PlayerResourceTest extends TestCase
         $this->assertDatabaseCount('subscriptions', 1);
     }
 
+    public function test_activating_a_player_creates_a_current_month_subscription(): void
+    {
+        $this->travelTo(Carbon::create(2026, 7, 15, 12));
+
+        $team = Team::create(['name' => 'Activation Team', 'is_active' => true]);
+        $group = TrainingGroup::create([
+            'team_id' => $team->id,
+            'name' => 'Activation Group',
+            'default_fee' => 500,
+        ]);
+        $player = Player::create([
+            'full_name' => 'Reactivated Player',
+            'guardian_phone' => '01100000000',
+            'training_group_id' => $group->id,
+            'status' => PlayerStatus::Suspended,
+        ]);
+
+        $this->assertDatabaseCount('subscriptions', 0);
+
+        Livewire::test(EditPlayer::class, ['record' => $player->getRouteKey()])
+            ->fillForm(['status' => PlayerStatus::Active->value])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $subscription = $player->refresh()->subscriptions()->sole();
+
+        $this->assertSame($group->id, $subscription->training_group_id);
+        $this->assertSame(2026, $subscription->year);
+        $this->assertSame(7, $subscription->month);
+        $this->assertSame('500.00', $subscription->arrears_amount);
+    }
+
     public function test_player_group_must_belong_to_the_selected_team(): void
     {
         $team = Team::create(['name' => 'فريق الناشئين', 'is_active' => true]);
