@@ -21,7 +21,7 @@ class EditPlayer extends EditRecord
 
     protected function afterSave(): void
     {
-        if (! $this->record->wasChanged('training_group_id')) {
+        if (! $this->record->wasChanged(['training_group_id', 'status'])) {
             return;
         }
 

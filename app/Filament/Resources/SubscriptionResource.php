@@ -193,7 +193,21 @@ class SubscriptionResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['player', 'trainingGroup.team']);
+        return parent::getEloquentQuery()
+            ->with(['player', 'trainingGroup.team'])
+            ->select('subscriptions.*')
+            ->selectRaw('EXISTS (
+                SELECT 1
+                FROM subscriptions AS previous_subscriptions
+                WHERE previous_subscriptions.player_id = subscriptions.player_id
+                  AND (
+                      previous_subscriptions.year < subscriptions.year
+                      OR (
+                          previous_subscriptions.year = subscriptions.year
+                          AND previous_subscriptions.month < subscriptions.month
+                      )
+                  )
+            ) AS has_previous_subscriptions');
     }
 
     public static function table(Table $table): Table
@@ -216,6 +230,13 @@ class SubscriptionResource extends Resource
                     ->searchable()
                     ->sortable()
                     ->placeholder('—'),
+                Tables\Columns\TextColumn::make('has_previous_subscriptions')
+                    ->label('اشتراكات سابقة')
+                    ->state(fn (Subscription $record): ?string => $record->getAttribute('has_previous_subscriptions') ? 'سابقة' : null)
+                    ->badge()
+                    ->color('warning')
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('year')
                     ->label('السنة')
                     ->numeric()
