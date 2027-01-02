@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['name', 'phone', 'phone_2', 'job_grade_id', 'team_id', 'base_salary', 'is_active', 'exclude_from_payroll'])]
+#[Fillable(['name', 'phone', 'phone_2', 'address', 'photo', 'job_grade_id', 'team_id', 'base_salary', 'is_active', 'exclude_from_payroll'])]
 class Staff extends Model
 {
     use HasFactory;
@@ -47,6 +48,21 @@ class Staff extends Model
         return $query
             ->where('is_active', true)
             ->where('exclude_from_payroll', false);
+    }
+
+    public function photoUrl(): ?string
+    {
+        if (blank($this->photo)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($this->photo)) {
+            return null;
+        }
+
+        return $disk->url($this->photo);
     }
 
     public function coachRole(): ?CoachRole

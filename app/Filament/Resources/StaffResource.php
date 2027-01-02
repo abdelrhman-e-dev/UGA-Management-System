@@ -124,6 +124,25 @@ class StaffResource extends Resource
                             ->helperText('تظهر مجموعات الفرق المختارة فقط.')
                             ->columnSpanFull(),
                     ]),
+                Forms\Components\Section::make('الصورة والعنوان')
+                    ->description('بيانات اختيارية تظهر في الملف الشخصي للمدرب.')
+                    ->icon('heroicon-o-identification')
+                    ->columns(2)
+                    ->schema([
+                        Forms\Components\FileUpload::make('photo')
+                            ->label('الصورة الشخصية')
+                            ->image()
+                            ->disk('public')
+                            ->directory('staff-photos')
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(2048)
+                            ->helperText('اختياري — تُحفظ في التخزين العام.'),
+                        Forms\Components\Textarea::make('address')
+                            ->label('العنوان')
+                            ->rows(3)
+                            ->maxLength(500)
+                            ->helperText('اختياري'),
+                    ]),
                 Forms\Components\Section::make('الراتب')
                     ->description('يمكن تعديل الراتب الأساسي بعد اختيار الدرجة الوظيفية.')
                     ->icon('heroicon-o-banknotes')
@@ -247,6 +266,11 @@ class StaffResource extends Resource
                 Tables\Actions\CreateAction::make(),
             ])
             ->actions([
+                Tables\Actions\Action::make('view_profile')
+                    ->label('الملف الشخصي')
+                    ->icon('heroicon-o-identification')
+                    ->url(fn (Staff $record): string => static::getUrl('view', ['record' => $record]))
+                    ->visible(fn (Staff $record): bool => $record->coachRole() !== null),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\Action::make('payroll_statement')
                     ->label('كشف المرتبات')
@@ -275,6 +299,7 @@ class StaffResource extends Resource
         return [
             'index' => Pages\ListStaff::route('/'),
             'create' => Pages\CreateStaff::route('/create'),
+            'view' => Pages\ViewStaff::route('/{record}'),
             'edit' => Pages\EditStaff::route('/{record}/edit'),
         ];
     }

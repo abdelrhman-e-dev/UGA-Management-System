@@ -19,6 +19,11 @@ class EditStaff extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            Actions\Action::make('view_profile')
+                ->label('الملف الشخصي')
+                ->icon('heroicon-o-identification')
+                ->url(fn (): string => StaffResource::getUrl('view', ['record' => $this->record]))
+                ->visible(fn (): bool => $this->record->coachRole() !== null),
             DeletionGuard::configureDeleteAction(Actions\DeleteAction::make())
                 ->modalHeading('حذف الموظف')
                 ->modalDescription('هل أنت متأكد من حذف هذا الموظف؟ لا يمكن التراجع عن هذا الإجراء.')
