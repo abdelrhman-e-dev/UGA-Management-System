@@ -132,11 +132,11 @@ class StaffResource extends Resource
                         Forms\Components\FileUpload::make('photo')
                             ->label('الصورة الشخصية')
                             ->image()
-                            ->disk('public')
+                            ->disk('uploads')
                             ->directory('staff-photos')
                             ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
                             ->maxSize(2048)
-                            ->helperText('اختياري — تُحفظ في التخزين العام.'),
+                            ->helperText('اختياري — تُحفظ مباشرة في مجلد public/uploads.'),
                         Forms\Components\Textarea::make('address')
                             ->label('العنوان')
                             ->rows(3)

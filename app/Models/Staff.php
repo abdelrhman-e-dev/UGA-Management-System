@@ -56,7 +56,7 @@ class Staff extends Model
             return null;
         }
 
-        $disk = Storage::disk('public');
+        $disk = Storage::disk('uploads');
 
         if (! $disk->exists($this->photo)) {
             return null;

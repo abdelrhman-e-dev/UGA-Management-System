@@ -35,7 +35,7 @@ class CoachProfileTest extends TestCase
 
     public function test_coach_profile_page_shows_all_available_data(): void
     {
-        Storage::fake('public');
+        Storage::fake('uploads');
 
         $team = Team::create([
             'name' => 'فريق الناشئين',
@@ -49,7 +49,7 @@ class CoachProfileTest extends TestCase
         ]);
         $grade = $this->grade(CoachRole::Trainer);
 
-        Storage::disk('public')->put('staff-photos/coach.jpg', 'fake-image');
+        Storage::disk('uploads')->put('staff-photos/coach.jpg', 'fake-image');
 
         $coach = Staff::create([
             'name' => 'أحمد المدرب',
@@ -78,7 +78,7 @@ class CoachProfileTest extends TestCase
             ->assertSee('فريق الناشئين')
             ->assertSee('فريق الفئة السنية الأولى')
             ->assertSee('مجموعة الصباح')
-            ->assertSee(Storage::disk('public')->url('staff-photos/coach.jpg'), false);
+            ->assertSee(Storage::disk('uploads')->url('staff-photos/coach.jpg'), false);
     }
 
     public function test_assistant_coach_profile_page_is_accessible(): void
@@ -183,7 +183,7 @@ class CoachProfileTest extends TestCase
 
     public function test_photo_and_address_can_be_saved_from_the_staff_form(): void
     {
-        Storage::fake('public');
+        Storage::fake('uploads');
 
         $grade = $this->grade(CoachRole::Trainer);
 
@@ -204,7 +204,7 @@ class CoachProfileTest extends TestCase
 
         $this->assertSame('الإسكندرية - سموحة', $staff->address);
         $this->assertNotNull($staff->photo);
-        Storage::disk('public')->assertExists($staff->photo);
+        Storage::disk('uploads')->assertExists($staff->photo);
     }
 
     private function grade(CoachRole $role): JobGrade
