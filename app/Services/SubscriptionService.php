@@ -20,9 +20,39 @@ class SubscriptionService
         );
     }
 
+    public function ensureCurrentMonthSubscriptions(bool $dryRun = false): int
+    {
+        $now = now();
+        $created = 0;
+
+        Player::query()
+            ->where('status', PlayerStatus::Active->value)
+            ->whereNotNull('training_group_id')
+            ->whereDoesntHave('subscriptions', fn ($query) => $query
+                ->where('year', $now->year)
+                ->where('month', $now->month))
+            ->chunkById(200, function ($players) use ($dryRun, &$created): void {
+                foreach ($players as $player) {
+                    if ($dryRun) {
+                        $created++;
+
+                        continue;
+                    }
+
+                    $subscription = $this->ensureCurrentMonthSubscription($player);
+
+                    if ($subscription?->wasRecentlyCreated) {
+                        $created++;
+                    }
+                }
+            });
+
+        return $created;
+    }
+
     public function ensureCurrentMonthSubscription(Player $player, bool $updateUnpaid = false): ?Subscription
     {
-        if (blank($player->training_group_id) || $player->status === PlayerStatus::Expired) {
+        if (blank($player->training_group_id) || $player->status !== PlayerStatus::Active) {
             return null;
         }
 

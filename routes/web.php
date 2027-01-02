@@ -6,6 +6,7 @@ use App\Http\Controllers\PayrollExportController;
 use App\Http\Controllers\PayrollPrintController;
 use App\Http\Controllers\StaffPlayerDirectoryController;
 use App\Http\Middleware\EnsureAdminPanelAccess;
+use App\Http\Middleware\EnsureCurrentMonthSubscriptions;
 use App\Http\Middleware\EnsureDirectorAuthenticated;
 use Illuminate\Support\Facades\Route;
 
@@ -48,13 +49,13 @@ Route::prefix('director-report')->name('director.')->group(function (): void {
         ->middleware('throttle:5,1')
         ->name('login.attempt');
     Route::post('/logout', [DirectorPortalController::class, 'logout'])->name('logout');
-    Route::get('/', [DirectorPortalController::class, 'report'])
-        ->middleware(EnsureDirectorAuthenticated::class)
-        ->name('report');
-    Route::get('/export/pdf', [DirectorExportController::class, 'pdf'])
-        ->middleware(EnsureDirectorAuthenticated::class)
-        ->name('export.pdf');
-    Route::get('/export/excel', [DirectorExportController::class, 'excel'])
-        ->middleware(EnsureDirectorAuthenticated::class)
-        ->name('export.excel');
+
+    Route::middleware([EnsureDirectorAuthenticated::class, EnsureCurrentMonthSubscriptions::class])->group(function (): void {
+        Route::get('/', [DirectorPortalController::class, 'report'])
+            ->name('report');
+        Route::get('/export/pdf', [DirectorExportController::class, 'pdf'])
+            ->name('export.pdf');
+        Route::get('/export/excel', [DirectorExportController::class, 'excel'])
+            ->name('export.excel');
+    });
 });
